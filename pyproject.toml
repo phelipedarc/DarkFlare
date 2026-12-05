@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "darkflare"
+version = "0.1.0.dev0"
+description = "Light-curve models for electromagnetic counterparts of binary black hole mergers in AGN disks"
+readme = "readme.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "astropy>=6.0",
+    "speclite>=0.17",
+]
+
+[project.optional-dependencies]
+jax = ["jax>=0.4.30"]
+disk = ["pagn>=1.1", "h5py>=3.8"]
+test = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+include = ["darkflare*"]
+
+[tool.setuptools.package-data]
+darkflare = ["data/*.npz", "data/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: needs pagn or runs for more than a few seconds"]
