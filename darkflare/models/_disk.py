@@ -11,7 +11,7 @@ from .base import Parameter, loguniform
 
 DEFAULT_TABLE = "disk_sirko_goodman03_alpha0.01.npz"
 #: Eddington accretion rate L_Edd / (0.1 c^2) per solar mass [g/s], as in the
-#: original DarkFlare code (audits/disk.md, D5).
+#: original DarkFlare code.
 MDOT_EDD_PER_MSUN_CGS = 1.39e18
 _TABLES = {}
 
@@ -50,7 +50,7 @@ class LocalDisk:
     Kato, Fukue & Mineshige (2008) (``disk.shakura_sunyaev.three_zone_cgs``),
     viscosity ``alpha`` (0.1), accretion rate eddington_ratio x L_Edd/(0.1 c^2);
     c_s = H Omega_K and tau = kappa rho H.  ``legacy_ss=True`` reproduces the
-    departures of the original DarkFlare code (audits/disk.md).
+    departures of the original DarkFlare code.
 
     ``mode="fkr"``: gas-pressure / Kramers-opacity zone of a Shakura & Sunyaev
     disk at all radii (Frank, King & Raine 2002, eq. 5.49), R_in = 6 G M/c^2,

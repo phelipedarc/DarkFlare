@@ -1,0 +1,47 @@
+# ZTF19abanrhr (AGN SDSS J124942.3+344929, z = 0.438): ZTF difference-imaging alert photometry
+# Source: Lasair broker, https://lasair-ztf.lsst.ac.uk/objects/ZTF19abanrhr/ (retrieved 2026-12-05)
+# mag: PSF magnitude on the difference image (AB); limits are 5-sigma upper limits.
+# GW190521 (S190521g) trigger: 2019-05-21 03:02:29 UTC = MJD 58624.1267
+mjd,band,mag,mag_err,kind
+58628.303230,r,20.512,,limit
+58632.178740,r,20.557,,limit
+58635.196620,g,20.977,,limit
+58635.237140,r,20.847,,limit
+58636.221630,r,20.624,,limit
+58636.257360,g,20.837,,limit
+58638.203920,g,20.906,,limit
+58638.225420,r,20.737,,limit
+58639.180500,r,20.824,,limit
+58639.238700,g,20.811,,limit
+58641.278780,r,20.791,,limit
+58642.201130,g,20.581,,limit
+58642.234250,r,20.496,,limit
+58644.259850,r,20.075,,limit
+58645.236100,g,19.803,,limit
+58647.238250,r,19.931,,limit
+58648.183780,g,19.648,,limit
+58648.192880,r,19.631,,limit
+58650.247800,r,19.809,,limit
+58651.171980,g,19.249,,limit
+58651.248080,r,19.481,,limit
+58653.257150,g,19.562,,limit
+58654.196240,r,20.601,,limit
+58654.239220,g,19.937,,limit
+58657.195950,g,20.612,,limit
+58657.268900,r,20.202,,limit
+58658.182720,r,20.409,0.244,detection
+58658.203912,g,20.222,0.195,detection
+58660.221817,r,20.222,0.205,detection
+58661.225336,g,20.071,0.221,detection
+58665.268704,r,19.827,0.173,detection
+58667.208322,g,19.770,0.141,detection
+58668.193738,g,19.661,0.152,detection
+58670.187917,r,19.966,0.239,detection
+58670.204421,g,19.904,0.199,detection
+58674.200694,g,19.822,0.205,detection
+59512.521458,r,19.115,,limit
+59512.524005,r,19.355,,limit
+59512.526562,r,19.510,,limit
+59512.529109,r,19.403,,limit
+59512.531667,r,19.479,,limit
+59527.495104,g,20.053,0.208,detection

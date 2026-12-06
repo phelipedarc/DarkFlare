@@ -25,7 +25,7 @@ Source-frame chain (eq. numbers of the paper):
   spherical L, T power laws until t_diff, with n and n_T fixed by continuity
   at t_diff (§2.4); then L = L_SC exp(-(t'^2/t_diff^2 - 1)/2) and
   T = T_BB (t'/t_diff)^{-1/2} (eq. 24 as printed is singular at t_diff; this
-  form is continuous and follows Fig. 3b; audits/tgw24.md).
+  form is continuous and follows Fig. 3b).
 
 The formulas continue after the ejecta become optically thin
 (t' = t_diff / sqrt(beta_c)), where the paper's model formally ends.  The
@@ -34,7 +34,7 @@ face-on Shakura-Sunyaev disk (6 to 1e4 r_g); the flare counts as visible above
 ``visibility_ratio`` (default 10 %, the Graham et al. 2023 amplitude cut) of
 the AGN band flux.
 
-``legacy=True`` reproduces ``models/tagawa24/TGW24_Model.py`` (audits/tgw24.md).
+``legacy=True`` reproduces ``models/tagawa24/TGW24_Model.py``.
 """
 
 import numpy as np
@@ -45,26 +45,39 @@ from ..backend import NUMPY
 from ..constants import A_RAD_CGS, C_CGS, DAY_CGS, G_CGS, M_SUN_CGS, PC_CGS, SIGMA_SB_CGS, YEAR_CGS
 from ..photometry import blackbody_band_fnu_cgs, blackbody_fnu_obs_cgs, stack_bands
 from ._disk import LocalDisk
-from .base import Model, Parameter, Prior, register_model, uniform, loguniform
-from .mck19 import SMBH_MASS, EDDINGTON
+from .base import S231206CC, Model, Parameter, Prior, fixed, register_model, uniform, loguniform
+from .mck19 import EDDINGTON
 
 REFERENCE = "Tagawa et al. 2024, arXiv:2310.18392"
 
-BH_MASS = Parameter("binary_mass", u.Msun, 100 * u.Msun, uniform(10 * u.Msun, 200 * u.Msun),
+SMBH_MASS = Parameter("smbh_mass", u.Msun, 1e8 * u.Msun, loguniform(1e6 * u.Msun, 1e9 * u.Msun, S231206CC),
+                      "Supermassive black hole mass", r"M_\mathrm{SMBH}", REFERENCE)
+BH_MASS = Parameter("binary_mass", u.Msun, 100 * u.Msun, uniform(20 * u.Msun, 160 * u.Msun, S231206CC),
                     "Mass of the merger remnant m_BH", r"m_\mathrm{BH}", REFERENCE)
-RADIUS = Parameter("radius_rg", u.dimensionless_unscaled, 5e3 * u.one, loguniform(1e2 * u.one, 1e5 * u.one),
+#: The S231206cc prior on the merger radius is log-uniform in parsecs, 1e-3 to 1 pc,
+#: which is not a box in R/r_g; the box below is its envelope over the SMBH-mass
+#: prior (1e-3 pc at 1e9 Msun to 1 pc at 1e6 Msun).  Samplers that want the
+#: paper's prior draw R from ``RADIUS_PC_PRIOR`` and convert with the SMBH mass.
+RADIUS_PC_PRIOR = loguniform(1e-3 * u.pc, 1 * u.pc, S231206CC)
+RADIUS = Parameter("radius_rg", u.dimensionless_unscaled, 5e3 * u.one,
+                   loguniform(20 * u.one, 2.1e7 * u.one, S231206CC + "; envelope of 1e-3 to 1 pc"),
                    "Merger radius in units of G M_SMBH / c^2", r"R_\mathrm{BH}/r_g", REFERENCE)
 JET_FACTOR = Parameter("jet_bhl_factor", u.dimensionless_unscaled, 30 * u.one,
                        loguniform(1 * u.one, 300 * u.one),
                        "f_jet/BHL = f_c f_acc eta_j, jet power over the capture rate times c^2",
                        r"f_\mathrm{jet/BHL}", REFERENCE)
-F_CORR = Parameter("delay_correction", u.dimensionless_unscaled, 3 * u.one, uniform(1 * u.one, 5 * u.one),
+F_CORR = Parameter("delay_correction", u.dimensionless_unscaled, 3 * u.one,
+                   uniform(1 * u.one, 1 / np.radians(12.0) * u.one, "1 to 1/theta0 at theta0 = 12 deg"),
                    "f_corr, path-length correction for jet inclination and cavity (1 to 1/theta0)",
                    r"f_\mathrm{corr}", REFERENCE)
-THETA0 = Parameter("jet_opening_angle", u.rad, 0.2 * u.rad, loguniform(0.05 * u.rad, 0.5 * u.rad),
+THETA0 = Parameter("jet_opening_angle", u.rad, np.radians(12.0) * u.rad, fixed(np.radians(12.0) * u.rad, S231206CC),
                    "Opening angle of the injected jet", r"\theta_0", REFERENCE)
 
 KAPPA_EJ = 0.4          # cm^2/g, Thomson opacity of the ejecta (§2.2.1)
+#: Time windows of the one cocoon light curve (not separate emitters): the breakout
+#: plateau and planar phase (t' < max(t_pl, t_sph); soft X-ray/EUV) and the spherical
+#: and shock-cooling phases after it (optical/UV).
+COMPONENTS = ("breakout", "shock_cooling")
 F_C = 10.0              # capture-rate normalisation (Tanigawa & Watanabe 2002)
 
 # original code: n, n_T hard-coded; f_jet/BHL = f_c f_acc eta_j = 10 * 0.5 * 0.49
@@ -149,15 +162,24 @@ class Tagawa2024(Model):
     visibility_ratio : flare/AGN band-flux threshold (0.10).
     capture : ``"general"`` (eq. 1 with r_h = min(r_Hill, H), default) or
         ``"normalised"`` (eq. 1's second line, as in the original code).
+    components : any of ``"breakout"`` and ``"shock_cooling"`` (both by default).  They are
+        time windows of the same light curve, split at the end of the planar phase
+        (t' = max(t_pl, t_sph)); together they give the full curve.  ``legacy=True``
+        needs both (the legacy curve has no breakout phase).
     """
 
     name = "tgw24"
+    radius_pc_prior = RADIUS_PC_PRIOR
     reference = REFERENCE
 
     def __init__(self, disk="sg03", alpha=0.1, r_in=6.0, r_disk=1e4, visibility_ratio=0.10,
-                 capture="general"):
+                 capture="general", components=COMPONENTS):
         if capture not in ("general", "normalised"):
             raise ValueError("capture must be 'general' or 'normalised'")
+        components = (components,) if isinstance(components, str) else tuple(components)
+        if set(components) - set(COMPONENTS) or not components:
+            raise ValueError(f"components must be a non-empty subset of {COMPONENTS}")
+        self.components = components
         self.disk = LocalDisk(disk, alpha=alpha)
         self.r_in, self.r_disk = float(r_in), float(r_disk)
         self.visibility_ratio = float(visibility_ratio)
@@ -179,11 +201,18 @@ class Tagawa2024(Model):
 
     def photosphere_cgs(self, t_rest, p, legacy=False, xp=NUMPY):
         s = self.cocoon(p, legacy, xp)
+        if legacy and len(self.components) < len(COMPONENTS):
+            raise ValueError("legacy=True has no breakout phase; use components=COMPONENTS")
         if legacy:
-            return self._legacy_photosphere(t_rest * (1.0 + p["redshift"]), s, xp)
-        L, T, _ = evolution_cgs(t_rest - s["t_break"], s, xp)
-        R = xp.safe_sqrt(L / (4.0 * np.pi * SIGMA_SB_CGS * xp.where(T > 0, T, 1.0) ** 4))
-        return T, R
+            T, R = self._legacy_photosphere(t_rest * (1.0 + p["redshift"]), s, xp)
+        else:
+            L, T, _ = evolution_cgs(t_rest - s["t_break"], s, xp)
+            R = xp.safe_sqrt(L / (4.0 * np.pi * SIGMA_SB_CGS * xp.where(T > 0, T, 1.0) ** 4))
+        if len(self.components) == len(COMPONENTS):
+            return T, R
+        early = t_rest - s["t_break"] < xp.maximum(s["t_pl"], s["t_sph"])
+        on = early if self.components == ("breakout",) else ~early
+        return xp.where(on, T, 0.0), xp.where(on, R, 0.0)
 
     def agn_band_fnu_cgs(self, bands, p, z, dl, legacy=False, xp=NUMPY):
         M = p["smbh_mass"]

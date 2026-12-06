@@ -20,9 +20,9 @@ Temperature: constant ("constant-temperature shock"); the paper does not give
 its value, so by default it is a free parameter.  ``temperature="shock"``
 instead ties it to the shocked bound gas, T_b = m_H v_k^2 / (3 k_B) from
 E_b = (3/2) N k_B T_b (1.6e6 K at 200 km/s, which puts the optical flare in the
-Rayleigh-Jeans tail; see audits/graham20.md).
+Rayleigh-Jeans tail; see the graham20 model page in the documentation).
 
-Notes (audits/graham20.md): eq. 5's normalisation drops c_s; eq. 7 is written
+Notes: eq. 5's normalisation drops c_s; eq. 7 is written
 with sin(theta/60 deg) but means sin 60 deg / sin theta; eq. 8's normalisation
 equals 2 tau H / c.  This implementation uses the defining equations.
 

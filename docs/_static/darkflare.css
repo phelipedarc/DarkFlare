@@ -1,0 +1,9 @@
+/* the package name: monospace, dark red */
+.sidebar-brand-text { font-family: var(--font-stack--monospace); font-size: 1.15rem; }
+.darkflare-name, code.literal.darkflare-name, .darkflare-name .pre { color: #8b0000; }
+body[data-theme="dark"] .darkflare-name, body[data-theme="dark"] code.literal.darkflare-name,
+body[data-theme="dark"] .darkflare-name .pre { color: #e0605a; }
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) .darkflare-name, body:not([data-theme="light"]) code.literal.darkflare-name,
+  body:not([data-theme="light"]) .darkflare-name .pre { color: #e0605a; }
+}

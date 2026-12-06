@@ -91,6 +91,15 @@ def loguniform(low, high, note=""):
     return Prior("loguniform", low, high, note)
 
 
+def fixed(value, note=""):
+    return Prior("fixed", value, value, note)
+
+
+#: Note of the priors taken from the S231206cc follow-up (Darc et al.), table of
+#: MCK19, JRR-I (jrr24) and TGW24 parameter ranges.
+S231206CC = "S231206cc follow-up (Darc et al.)"
+
+
 def _kernel_unit(unit):
     cgs = u.Unit(unit).cgs
     return u.CompositeUnit(1.0, cgs.bases, cgs.powers)
@@ -345,6 +354,25 @@ class Model(ABC):
     def defaults(self):
         return {p.name: p.default for p in self.all_parameters if p.default is not None}
 
+    def parameter_table(self):
+        """Parameters as an astropy Table: name, unit, default, prior kind and range, description."""
+        from astropy.table import Table
+
+        def value(q, par):
+            return np.nan if q is None else to_value(q, par.unit, par.name)
+
+        pars = self.all_parameters
+        table = Table({"name": [p.name for p in pars],
+                       "unit": [p.unit.to_string() for p in pars],
+                       "default": [value(p.default, p) for p in pars],
+                       "prior": [p.prior.kind if p.prior else "" for p in pars],
+                       "low": [value(p.prior.low if p.prior else None, p) for p in pars],
+                       "high": [value(p.prior.high if p.prior else None, p) for p in pars],
+                       "description": [p.description for p in pars]})
+        for column in ("default", "low", "high"):
+            table[column].format = ".4g"
+        return table
+
     def _params_cgs(self, params):
         unknown = set(params) - set(self.parameter_names) - {"luminosity_distance"}
         if unknown:
@@ -470,7 +498,8 @@ class Model(ABC):
         Returns ``f(theta) -> flux`` (one value per point) in ``f.output_unit``:
         µJy for optical/UV bands, erg s^-1 cm^-2 for X-ray bands (one kind per
         compiled function).  ``theta[i]`` is parameter ``f.parameter_names[i]``
-        in unit ``f.parameter_units[i]``.  ``output`` is ``"observed_flux"``,
+        in unit ``f.parameter_units[i]``; ``f.theta(**params)`` builds it from
+        Quantities, with defaults for the rest.  ``output`` is ``"observed_flux"``,
         ``"flare_flux"``, ``"agn_flux"`` or ``"total"`` (AGN + flare).
         ``nh_galactic``/``nh_host`` absorb X-ray bands (fixed values).
 
@@ -528,7 +557,21 @@ class Model(ABC):
         if backend == "jax":
             import jax
             flux = jax.jit(flux)
+        def theta(**values):
+            """Parameter vector for ``f`` from Quantities; defaults for the rest."""
+            unknown = set(values) - set(names)
+            if unknown:
+                raise TypeError(f"{self.name}: unknown parameter(s) {sorted(unknown)}; expected {names}")
+            out = []
+            for par in pars:
+                value = values.get(par.name, par.default)
+                if value is None:
+                    raise TypeError(f"{self.name}: parameter {par.name!r} is required")
+                out.append(to_value(value, par.unit, par.name))
+            return np.array(out, float)
+
         flux_fn = flux if backend == "numpy" else _wrap(flux)
+        flux_fn.theta = theta
         flux_fn.parameter_names = names
         flux_fn.parameter_units = tuple(p.unit for p in pars)
         flux_fn.output_unit = unit

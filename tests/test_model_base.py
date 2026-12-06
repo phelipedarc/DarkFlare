@@ -81,6 +81,30 @@ def test_compile_matches_evaluate():
     assert np.allclose(g(theta), (lc.flare_flux + lc.agn_flux).to_value(u.uJy), rtol=1e-6)
 
 
+def test_theta_builds_the_compiled_parameter_vector():
+    m = get_model("_toy")
+    f = m.compile(T_OBS, BANDS)
+    theta = f.theta(velocity=(3e3 * u.km / u.s).to(u.m / u.s), delay=48 * u.hour, redshift=0.2)
+    assert np.allclose(theta, [1e4, 3e3, 2.0, 1e8, 0.2])           # defaults in each parameter's unit
+    lc = m.evaluate(T_OBS, BANDS, velocity=3e3 * u.km / u.s, delay=2 * u.day, redshift=0.2)
+    assert np.allclose(f(theta), lc.observed_flux.to_value(u.uJy), rtol=1e-6)
+    with pytest.raises(TypeError):
+        f.theta(not_a_parameter=1, redshift=0.2)
+    with pytest.raises(TypeError):
+        f.theta()                                                   # redshift is required
+    with pytest.raises(UnitError):
+        f.theta(velocity=3e3, redshift=0.2)
+
+
+def test_parameter_table():
+    t = get_model("_toy").parameter_table()
+    assert list(t["name"]) == list(get_model("_toy").parameter_names)
+    row = t[list(t["name"]).index("velocity")]
+    assert row["unit"] == "km / s" and row["default"] == 1e3 and row["prior"] == "uniform"
+    assert (row["low"], row["high"]) == (1e2, 1e4)
+    assert np.isnan(t["default"][-1]) and t["prior"][-1] == "uniform"   # redshift: required
+
+
 def test_luminosity_distance_override():
     m = get_model("_toy")
     a = m.evaluate(T_OBS, BANDS, redshift=0.1, luminosity_distance=460 * u.Mpc)

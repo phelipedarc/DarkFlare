@@ -79,6 +79,23 @@ def test_mck19_buried_hotspot_conserves_energy():
     assert lc.radius[0] == 0                                       # not yet out at 1 day
 
 
+def test_mck19_buried_emergence_is_causal():
+    m = get_model("mck19", disk="free")
+    M, Mb, r = 1e8 * M_SUN_CGS, 65 * M_SUN_CGS, 1e3
+    H = 0.05 * r * 1.477e13 * (M / (1e8 * M_SUN_CGS))
+    R_H = hill_radius_cgs(M, Mb, r)
+    t_light = (H - R_H) / 2.998e10
+    for tau in (0.5, 2.0):
+        p = m._params_cgs(dict(smbh_mass=1e8 * u.Msun, binary_mass=65 * u.Msun, radius_rg=r,
+                               kick_velocity=100 * u.km / u.s, aspect_ratio=0.05, redshift=0.01,
+                               density=tau / (m.disk.opacity * H) * u.g / u.cm**3))
+        T, R = m.photosphere_cgs(np.array([1.0, 0.99 * t_light, 1.01 * t_light]), p)
+        if tau < 1:                                    # optically thin: unburied
+            assert T[0] == pytest.approx(1e5) and np.all(R > 0)
+        else:                                          # diffusion time < light time
+            assert R[0] == 0 and R[1] == 0 and R[2] > 0
+
+
 def test_mck19_units_equivalence():
     m = get_model("mck19")
     t = [10, 50, 100] * u.day
@@ -170,7 +187,7 @@ def test_jax_matches_numpy(name, disk, extra, output):
     f_np = m.compile(t, band, output=output)
     f_jx = m.compile(t, band, output=output, backend="jax")
     a, b = f_np(theta), np.asarray(f_jx(theta))
-    assert np.array_equal(a == 0, b == 0)
+    assert np.array_equal(np.abs(a) > 1e-200, np.abs(b) > 1e-200)   # JAX flushes denormals to 0
     big = np.abs(a) > 1e-12 * np.abs(a).max() if np.any(a) else a != 0
     assert np.allclose(a[big], b[big], rtol=1e-9)
     grad = jax.grad(lambda th: f_jx.jitted(th).sum())(theta)

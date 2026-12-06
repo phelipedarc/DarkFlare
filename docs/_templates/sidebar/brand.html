@@ -1,0 +1,9 @@
+{#- Furo's sidebar/brand.html, with the package name styled apart from the version. -#}
+<a class="sidebar-brand{% if logo %} centered{% endif %}" href="{{ pathto(master_doc) }}">
+  {%- if logo_url %}
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo" src="{{ logo_url }}" alt="Logo"/>
+  </div>
+  {%- endif %}
+  <span class="sidebar-brand-text"><span class="darkflare-name">{{ project }}</span> {{ release }}</span>
+</a>

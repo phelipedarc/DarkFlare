@@ -69,7 +69,7 @@ def test_tgw24_fig3_pair1():
     assert float(extra["n"]) == pytest.approx(-0.038, abs=0.01)          # the value hard-coded in the original code
     t = np.linspace(1, 300, 300) * u.day
     mag = m.evaluate(t, "g", **PAIR1).magnitude("flare_flux").value
-    # the figure is pi (1.24 mag) fainter, like eq. 17 (audits/tgw24.md)
+    # the figure is pi (1.24 mag) fainter, like eq. 17
     assert mag.min() + 2.5 * np.log10(np.pi) == pytest.approx(17.9, abs=0.3)
     assert t[mag.argmin()].value == pytest.approx(s["t_diff"] / DAY_CGS, rel=0.15)
 
@@ -102,3 +102,19 @@ def test_tgw24_disk_modes():
     for disk in ("sg03", "ss"):
         lc = get_model("tgw24", disk=disk).evaluate([20, 60, 120] * u.day, "g", **pars)
         assert np.all(np.isfinite(lc.flare_flux.value)) and lc.flare_flux.max().value > 0
+
+
+def test_tgw24_breakout_and_shock_cooling_windows_add_up():
+    """The two components are disjoint time windows of the same curve: X-ray early, optical late."""
+    full, bo, sc = (get_model("tgw24", components=c) for c in (("breakout", "shock_cooling"), "breakout", "shock_cooling"))
+    for band, t in (("swift-xrt", np.geomspace(0.25, 0.4, 400)), ("g", np.geomspace(0.3, 200, 400))):
+        f = [m.evaluate(t * u.day, band, redshift=0.2).flare_flux.value for m in (full, bo, sc)]
+        assert np.allclose(f[0], f[1] + f[2], rtol=1e-12, atol=0)
+        assert np.all((f[1] == 0) | (f[2] == 0))
+    tx, tg = np.geomspace(0.25, 0.4, 400) * u.day, np.geomspace(1, 200, 400) * u.day
+    assert bo.evaluate(tx, "swift-xrt", redshift=0.2).flare_flux.max() > 1e3 * sc.evaluate(tx, "swift-xrt", redshift=0.2).flare_flux.max()
+    assert sc.evaluate(tg, "g", redshift=0.2).flare_flux.max() > 10 * bo.evaluate(tg, "g", redshift=0.2).flare_flux.max()
+    with pytest.raises(ValueError):
+        get_model("tgw24", components="jet_head")
+    with pytest.raises(ValueError):                 # the legacy curve has no breakout phase
+        sc.evaluate(tg, "g", redshift=0.2, legacy=True)

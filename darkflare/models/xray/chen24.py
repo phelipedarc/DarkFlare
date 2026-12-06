@@ -77,8 +77,9 @@ class ChenDai2024(Model):
     disk : ``"sg03"`` (default; the paper uses SG with alpha = 0.1, the table alpha = 0.01),
         ``"ss"``, ``"fkr"`` or ``"free"``.
     alpha : viscosity of the ``"ss"``/``"fkr"`` disks (0.1, the paper's).
-    cavity : add the cavity-crossing time r_cav / v_k, r_cav = min(r_BHL, r_Hill) (eq. 3);
-        False by default, as in the paper's results.
+    cavity : add the cavity-crossing time r_cav / v_k (eq. 3), r_cav = min(r_BHL, r_Hill) with the
+        pre-merger r_BHL = G m / c_s^2 (binary at rest in the gas), so r_cav = r_Hill at the
+        paper's radii; False by default, as in the paper's results.
     r_in, r_disk : AGN disk radii [R_g] (6, 1e4); visibility_ratio : 1.0 (outshine the AGN).
     """
 
@@ -109,7 +110,7 @@ class ChenDai2024(Model):
         L_j = accretion.jet_power(p["jet_efficiency"], mdot)                            # eq. 5
         jb = jets.jet_breakout(L_j, rho, H, p["jet_opening_angle"], KAPPA, A=1.0, xp=xp)
         t_bhl = G_CGS * m / (v**2 + cs**2) / v                                          # §3.1
-        t_kick = kicks.cavity_crossing_time(kicks.cavity_radius(d["R"], m, p["smbh_mass"], v, cs, xp), v, 0.0, xp) \
+        t_kick = kicks.cavity_crossing_time(kicks.cavity_radius(d["R"], m, p["smbh_mass"], cs, 0.0, xp), v, 0.0, xp) \
             if self.cavity else 0.0
         T_bb = radiation.shock_temperature(rho, jb["beta_h"], xp)                       # eq. 16
         eta = radiation.thermal_coupling(T_bb, jb["t_h"], rho)                          # eq. 17

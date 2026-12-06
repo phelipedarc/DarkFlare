@@ -38,7 +38,7 @@ a_max = 1e4 (M_S / 1e8 Msun)^{-1/2} R_g (eq. A1).  The AGN is the Ho (2008)
 template of eqs. 39-40 (as ``jrr24``); visible above 25 % of it (r_th, §III).
 
 ``legacy=True`` reproduces ``models/JRR25/JRR_II_model_functions_darc.py``
-(``CalcFluxes_SGcalc`` + ``FluxtoMag``; audits/jrr25.md).
+(``CalcFluxes_SGcalc`` + ``FluxtoMag``).
 """
 
 import warnings

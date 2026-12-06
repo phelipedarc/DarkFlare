@@ -5,8 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "darkflare"
 version = "0.1.0.dev0"
-description = "Light-curve models for electromagnetic counterparts of binary black hole mergers in AGN disks"
+description = "Light curves and spectra of electromagnetic counterparts of binary black hole mergers in AGN disks"
 readme = "readme.md"
+authors = [{ name = "Phelipe Darc" }]
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
@@ -19,6 +20,8 @@ dependencies = [
 jax = ["jax>=0.4.30"]
 disk = ["pagn>=1.1", "h5py>=3.8"]
 test = ["pytest>=7"]
+examples = ["matplotlib>=3.7", "emcee>=3.1"]
+docs = ["sphinx>=7.4", "furo", "matplotlib>=3.7", "emcee>=3.1", "jax>=0.4.30"]
 
 [tool.setuptools.packages.find]
 include = ["darkflare*"]

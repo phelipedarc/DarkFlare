@@ -42,6 +42,7 @@ from .constants import H_CGS
 
 KEV_CGS = 1.602176634e-9                     # erg
 KEV_TO_HZ = KEV_CGS / H_CGS                  # 2.418e17 Hz per keV
+H_EDGE_KEV = 13.6e-3                         # hydrogen ionisation edge
 
 #: Nominal energy ranges [keV] of X-ray instruments and surveys.
 XRAY_BANDS = {
@@ -117,10 +118,15 @@ def photoabsorption_cross_section_cm2(e_kev, xp=NUMPY):
 
 
 def transmission(nu_obs, nh_galactic, nh_host, z, xp=NUMPY):
-    """exp(-tau) for Galactic (observed energy) and host (rest energy) absorption."""
+    """exp(-tau) for Galactic (observed energy) and host (rest energy) absorption.
+
+    Photoelectric absorption acts above the hydrogen edge (13.6 eV) only, so
+    radio to UV frequencies are transmitted (dust extinction is not modelled).
+    """
     e = nu_obs / KEV_TO_HZ
-    tau = nh_galactic * photoabsorption_cross_section_cm2(e, xp) \
-        + nh_host * photoabsorption_cross_section_cm2(e * (1.0 + z), xp)
+    er = e * (1.0 + z)
+    tau = xp.where(e >= H_EDGE_KEV, nh_galactic * photoabsorption_cross_section_cm2(e, xp), 0.0) \
+        + xp.where(er >= H_EDGE_KEV, nh_host * photoabsorption_cross_section_cm2(er, xp), 0.0)
     return xp.exp(-tau)
 
 
