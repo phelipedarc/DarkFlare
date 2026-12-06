@@ -41,8 +41,7 @@ scaled so that nu L_nu(4400 A) = f_n of eq. 28 with f_c = 3.  The flare
 counts as visible above ``visibility_ratio`` (default 0.5, the paper's
 |Delta m| ~ 0.5 mag criterion, §4) of the AGN band flux.
 
-``legacy=True`` reproduces ``models/JRR24/S231206cc_JUAN_onecocoon_model.py``
-(audits/jrr24.md).
+``legacy=True`` reproduces ``models/JRR24/S231206cc_JUAN_onecocoon_model.py``.
 """
 
 from pathlib import Path
@@ -56,26 +55,26 @@ from ..constants import A_RAD_CGS, C_CGS, DAY_CGS, G_CGS, M_SUN_CGS, SIGMA_SB_CG
 from ..disk.shakura_sunyaev import fkr_outer_cgs
 from ..physics import accretion, jets, lightcurves
 from ._disk import LocalDisk, MDOT_EDD_PER_MSUN_CGS
-from .base import Model, Parameter, register_model, uniform, loguniform
+from .base import S231206CC, Model, Parameter, fixed, register_model, uniform, loguniform
 
 REFERENCE = "Rodriguez-Ramirez et al. 2024, MNRAS 527, 6076"
 
-SMBH_MASS = Parameter("smbh_mass", u.Msun, 5e6 * u.Msun, loguniform(1e6 * u.Msun, 1e8 * u.Msun),
+SMBH_MASS = Parameter("smbh_mass", u.Msun, 5e6 * u.Msun, loguniform(1e6 * u.Msun, 1e9 * u.Msun, S231206CC),
                       "Supermassive black hole mass (paper: 5e6-5e7)", r"M_\mathrm{s}", REFERENCE)
-EDDINGTON = Parameter("eddington_ratio", u.dimensionless_unscaled, 0.05 * u.one,
-                      loguniform(0.01 * u.one, 0.1 * u.one),
+EDDINGTON = Parameter("eddington_ratio", u.dimensionless_unscaled, 0.05 * u.one, fixed(0.05 * u.one, S231206CC),
                       "SMBH accretion rate in units of 1.39e18 (M_s/Msun) g/s", r"\dot m", REFERENCE)
-BH_MASS = Parameter("binary_mass", u.Msun, 100 * u.Msun, loguniform(10 * u.Msun, 1000 * u.Msun),
+BH_MASS = Parameter("binary_mass", u.Msun, 100 * u.Msun, loguniform(20 * u.Msun, 160 * u.Msun, S231206CC),
                     "Mass of the merger remnant M_bullet", r"M_\bullet", REFERENCE)
-RADIUS = Parameter("radius_rg", u.dimensionless_unscaled, 5e3 * u.one, loguniform(1e3 * u.one, 1e4 * u.one),
+RADIUS = Parameter("radius_rg", u.dimensionless_unscaled, 5e3 * u.one, loguniform(300 * u.one, 6e4 * u.one, S231206CC),
                    "Merger radius a in units of G M_s / c^2", r"a/R_g", REFERENCE)
 KICK = Parameter("kick_velocity", u.km / u.s, 800 * u.km / u.s,
-                 loguniform(100 * u.km / u.s, 2000 * u.km / u.s), "GW recoil kick velocity", r"v_k", REFERENCE)
+                 loguniform(100 * u.km / u.s, 1000 * u.km / u.s, S231206CC), "GW recoil kick velocity", r"v_k",
+                 REFERENCE)
 HEIGHT = Parameter("merger_height", u.dimensionless_unscaled, 5 * u.one, loguniform(1 * u.one, 100 * u.one),
                    "Height of the merger above the mid-plane, z0 / h_d", r"z_0/h_d", REFERENCE)
-KICK_ANGLE = Parameter("kick_angle", u.deg, 8 * u.deg, uniform(0 * u.deg, 30 * u.deg),
+KICK_ANGLE = Parameter("kick_angle", u.deg, 8 * u.deg, uniform(1 * u.deg, 12 * u.deg, S231206CC),
                        "Angle between the kick and the disk normal", r"\theta_k", REFERENCE)
-THETA0 = Parameter("jet_opening_angle", u.deg, 15 * u.deg, uniform(5 * u.deg, 30 * u.deg),
+THETA0 = Parameter("jet_opening_angle", u.deg, 12 * u.deg, fixed(12 * u.deg, S231206CC),
                    "Opening angle of the jet at its base", r"\theta_0", REFERENCE)
 
 F_BETA = 2.0                     # jet formation time in units of R_HL / v_k (§2, Kaaz et al. 2023)

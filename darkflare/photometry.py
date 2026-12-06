@@ -85,7 +85,13 @@ class Band:
 
     @property
     def effective_wavelength(self):
-        """Photon-weighted mean wavelength as a Quantity in Angstrom."""
+        """Photon-weighted mean wavelength as a Quantity in Angstrom.
+
+        Not defined for X-ray bands (their weights integrate f_nu dnu); use
+        ``nu_hz[[0, -1]]`` for the band edges instead.
+        """
+        if self.kind == "xray":
+            raise ValueError(f"effective_wavelength is not defined for X-ray band {self.name!r}")
         return quantity(np.sum(self.weights * self.wavelength_cm) * 1e8, u.AA)
 
 
@@ -216,7 +222,11 @@ def sed_band_fnu_cgs(bands, fnu_of_nu, xp=NUMPY):
 # Public, unit-aware helpers
 # ---------------------------------------------------------------------------
 def blackbody_band_flux(temperature, radius, band, redshift, luminosity_distance):
-    """Band flux density (µJy) of a spherical blackbody photosphere.
+    """Band flux of a spherical blackbody photosphere.
+
+    Optical/UV bands give the band flux density in µJy; X-ray bands give the
+    band energy flux in erg/s/cm^2 (unabsorbed).  Mixing the two in one call
+    raises ``ValueError``.
 
     Parameters
     ----------
@@ -231,7 +241,14 @@ def blackbody_band_flux(temperature, radius, band, redshift, luminosity_distance
     dl = to_value(luminosity_distance, u.cm, "luminosity_distance")
     T, R = np.broadcast_arrays(T, R)
     labels = np.broadcast_to(np.asarray(band), T.shape)
-    f = blackbody_band_fnu_cgs(stack_bands(labels), T, R, z, dl)
+    bands = stack_bands(labels)
+    kind = bands.kind
+    if kind == "mixed":
+        raise ValueError("optical/UV and X-ray bands return different quantities (flux density vs "
+                         "band energy flux); evaluate them separately")
+    f = blackbody_band_fnu_cgs(bands, T, R, z, dl)
+    if kind == "xray":
+        return quantity(f, u.erg / u.s / u.cm**2)
     return quantity(f / UJY_CGS, u.uJy)
 
 

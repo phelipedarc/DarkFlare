@@ -16,10 +16,11 @@ curve is
     s = sin^2(pi t / 2 t_UV)              for 0 <= t < t_UV,  t_UV = R_H / (5 v_kick)
     s = exp(-(t - t_UV) / t_dur)          for t >= t_UV,      t_dur = R_H / v_kick.
 
-If R_H < H the hotspot is buried (§2.2, §2.4).  Photons travel a path
-L = d^2 / l to the surface, l = 1/(kappa rho(z ~ H)) = e H / tau with an
-exponential atmosphere, so they emerge between t_1 = t(H - R_H) and
-t_2 = t(H), t(d) = d^2 tau / (e H c).  They emerge at
+If R_H < H and tau >= 1 the hotspot is buried (§2.2, §2.4).  Photons travel
+a path L = d^2 / l to the surface, l = 1/(kappa rho(z ~ H)) = e H / tau with
+an exponential atmosphere, so they emerge between t_1 = t(H - R_H) and
+t_2 = t(H), t(d) = max(d^2 tau / (e H c), d / c) (no faster than light).
+They emerge at
 
     T_eff = ((3/8) tau + 1/(4 tau))^{-1/4} T_0,   tau = kappa Sigma / 2,
 
@@ -34,7 +35,7 @@ of the AGN flux in that band.
 
 Legacy version (``legacy=True``)
 --------------------------------
-Reproduces ``models/MCK19/grid_generator_MCK19.py`` (see audits/mck19.md):
+Reproduces ``models/MCK19/grid_generator_MCK19.py``:
 T = 1e5 K (v/100 km/s), emitting radius R_bound (Graham et al. 2020 eq. 1),
 delay t_ram = 20 d (M_b/100)(v/200)^-3, sin^2 rise and exponential decay
 interpolated in magnitude between the AGN and the peak, flux without the
@@ -49,21 +50,20 @@ from ..backend import NUMPY
 from ..constants import C_CGS, DAY_CGS, G_CGS, KM_S_CGS, M_SUN_CGS, SIGMA_SB_CGS
 from ..photometry import blackbody_band_fnu_cgs, blackbody_fnu_obs_cgs
 from ._disk import LocalDisk
-from .base import Model, Parameter, register_model, uniform, loguniform
+from .base import S231206CC, Model, Parameter, fixed, register_model, uniform, loguniform
 
 REFERENCE = "McKernan et al. 2019, ApJL 884, L50"
 
-SMBH_MASS = Parameter("smbh_mass", u.Msun, 1e8 * u.Msun, loguniform(1e6 * u.Msun, 1e10 * u.Msun),
+SMBH_MASS = Parameter("smbh_mass", u.Msun, 1e8 * u.Msun, loguniform(1e5 * u.Msun, 1e9 * u.Msun, S231206CC),
                       "Supermassive black hole mass", r"M_\mathrm{SMBH}", REFERENCE)
-BINARY_MASS = Parameter("binary_mass", u.Msun, 65 * u.Msun, uniform(10 * u.Msun, 200 * u.Msun),
+BINARY_MASS = Parameter("binary_mass", u.Msun, 65 * u.Msun, uniform(20 * u.Msun, 160 * u.Msun, S231206CC),
                         "Binary mass M_b (sets the Hill radius)", r"M_b", REFERENCE)
-RADIUS = Parameter("radius_rg", u.dimensionless_unscaled, 1e3 * u.one, loguniform(1e2 * u.one, 1e5 * u.one),
+RADIUS = Parameter("radius_rg", u.dimensionless_unscaled, 1e3 * u.one, loguniform(1e3 * u.one, 1e4 * u.one, S231206CC),
                    "Merger radius in units of G M_SMBH / c^2", r"a/r_g", REFERENCE)
 KICK = Parameter("kick_velocity", u.km / u.s, 100 * u.km / u.s,
-                 loguniform(50 * u.km / u.s, 2000 * u.km / u.s), "GW recoil kick velocity",
+                 loguniform(100 * u.km / u.s, 800 * u.km / u.s, S231206CC), "GW recoil kick velocity",
                  r"v_\mathrm{kick}", REFERENCE)
-EDDINGTON = Parameter("eddington_ratio", u.dimensionless_unscaled, 0.1 * u.one,
-                      loguniform(0.01 * u.one, 1.0 * u.one),
+EDDINGTON = Parameter("eddington_ratio", u.dimensionless_unscaled, 0.05 * u.one, fixed(0.05 * u.one, S231206CC),
                       "SMBH accretion rate in Eddington units (AGN disk and SG03 disk)",
                       r"\dot m", REFERENCE)
 
@@ -114,10 +114,11 @@ class McKernan2019(Model):
 
         d = self.disk.state_cgs(p, xp)
         H, tau = d["H"], d["tau"]
-        buried = R_H < H
-        travel = tau / (np.e * H * C_CGS)                    # t(d) = d^2 * travel
-        t1 = xp.clip(H - R_H, 0.0, None) ** 2 * travel
-        t2 = H**2 * travel
+        buried = (R_H < H) & (tau >= 1.0)                    # tau < 1: optically thin, not buried
+        travel = tau / (np.e * H * C_CGS)
+        t_out = lambda dist: xp.maximum(dist**2 * travel, dist / C_CGS)   # diffusion, light floor
+        t1 = t_out(xp.clip(H - R_H, 0.0, None))
+        t2 = t_out(H)
         T_eff = ((3.0 / 8.0) * tau + 1.0 / (4.0 * tau)) ** -0.25 * T0
 
         t_start = xp.where(buried, t1, 0.0)

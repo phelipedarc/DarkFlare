@@ -14,6 +14,9 @@ from ..constants import C_CGS, G_CGS
 from . import vertical
 
 WEAVER_COEFF = (250.0 / (308.0 * np.pi)) ** 0.2        # 0.763
+R_START = 0.5           # thin-shell start at most this many H from the BH ...
+V_START_MAX = 0.5       # ... and at most this fraction of v_w (end of free expansion)
+V_MAX = 0.99            # shell velocity cap, units of c
 
 
 def weaver_radius(L, rho, t):
@@ -44,29 +47,40 @@ def reverse_shock_ratio(v_s, v_w, xp=NUMPY, n_iter=12):
 def thin_shell_breakout(L_w, v_w, M_bh, rho0, H, cs, kappa, xp=NUMPY, n_steps=700):
     """Forward shock of an isotropic outflow from a BH at the disk mid-plane, to breakout.
 
-    State (R_s, v_s, E_in, E_th) integrated with RK4 in ln t (Ma et al. 2024):
+    State (R_s, v_s, E_in, E_th) integrated with RK4 in ln t (Ma et al. 2024)::
 
-    * eq. 4  d(M_s v_s)/dt = 4 pi R_s^2 (P_in - P_disk) - G M_tot M_s / R_s^2,
-             M_s = M(<R_s) (eq. 8), M_tot = M_bh + M_s/2 (eq. 9), P_disk = rho c_s^2;
-    * eq. 5  dE_in/dt = (1/2) Mdot_w (1 - v_rs/v_w) [v_w^2 - ((R_s/R_rs)^2 v_s)^2]
-             - 4 pi R_s^2 P_in v_s  (the printed eq. 5 lacks the square on the last
-             velocity; see audits/ma24.md), Mdot_w = 2 L_w / v_w^2;
-    * eq. 6  reverse shock at its instantaneous equilibrium (:func:`reverse_shock_ratio`);
-    * eq. 7  E_in = 2 pi P_in (R_s^3 - R_rs^3);
-    * eqs. 10-11  dE_th/dt = (9/8) pi R_s^2 (4 rho) v_s^3.
+        eq. 4       d(M_s v_s)/dt = 4 pi R_s^2 (P_in - P_disk) - G M_tot M_s / R_s^2,
+                    M_s = M(<R_s) (eq. 8), M_tot = M_bh + M_s/2 (eq. 9), P_disk = rho c_s^2
+        eq. 5       dE_in/dt = (1/2) Mdot_w (1 - v_rs/v_w) [v_w^2 - ((R_s/R_rs)^2 v_s)^2]
+                    - 4 pi R_s^2 P_in v_s,  Mdot_w = 2 L_w / v_w^2
+        eq. 6       reverse shock at its instantaneous equilibrium (reverse_shock_ratio)
+        eq. 7       E_in = 2 pi P_in (R_s^3 - R_rs^3)
+        eqs. 10-11  dE_th/dt = (9/8) pi R_s^2 (4 rho) v_s^3
 
-    Initial state: the Weaver bubble when its shell moves at v_w / 10 (well past the
-    free-expansion phase, swept mass >> wind mass).  Breakout (eq. 16 and §3): first time the optical depth above
-    the shock drops to c / v_s.  Returns a dict with t_bo, R_bo, v_bo, E_th (= E_th(t_bo)),
-    ``ok`` (a breakout was found) and the trajectory (t, R, v).
+    The printed eq. 5 lacks the square on the last velocity; it is restored here.
+
+    Initial state: the Weaver bubble when its shell moves at v_w / 10 (swept mass >> wind
+    mass), moved earlier to R = R_START H if that is further out, so the integration starts
+    inside the disk, but never before the shell slows to V_START_MAX v_w.  Breakout (eq. 16
+    and §3): first time the optical depth above the shock drops to c / v_s.  If that already
+    holds at the start, the thin-shell picture (swept mass >> wind mass) never applies and
+    no breakout is returned (``ok`` False).  The state is frozen after breakout; the shell,
+    driven by the wind's pressure, is not faster than the wind (v_s <= v_w).  Returns a dict with t_bo, R_bo, v_bo, E_th (= E_th(t_bo)), ``ok`` (a
+    breakout was found) and the trajectory (t, R, v).
     """
     mdot_w = 2.0 * L_w / v_w**2
-    # Weaver: v = 0.6 R / t = 0.6 * 0.763 (L/rho)^{1/5} t^{-2/5}; start where v = v_w / 10
-    t0 = (0.6 * WEAVER_COEFF * (L_w / rho0) ** 0.2 / (0.1 * v_w)) ** 2.5
+    # Weaver: v = 0.6 R / t = 0.6 * 0.763 (L/rho)^{1/5} t^{-2/5}
+    t_at_v = lambda v: (0.6 * WEAVER_COEFF * (L_w / rho0) ** 0.2 / v) ** 2.5
+    t0 = xp.minimum(t_at_v(0.1 * v_w), weaver_time(R_START * H, L_w, rho0))
+    t0 = xp.maximum(t0, t_at_v(V_START_MAX * v_w))
     R_init = weaver_radius(L_w, rho0, t0)
-    t_end = 30.0 * weaver_time(8.0 * H, L_w, rho0)
+    t_end = xp.maximum(30.0 * weaver_time(8.0 * H, L_w, rho0), 100.0 * t0)
     u = xp.linspace(0.0, 1.0, n_steps + 1) * xp.log(t_end / t0) + xp.log(t0)
     du = u[1] - u[0]
+    log_c = np.log(C_CGS)
+
+    def past_breakout(R, v):
+        return vertical.log_optical_depth_above(R, kappa, rho0, H, xp) - (log_c - xp.log(v)) < 0.0
 
     def rhs(uu, y):
         R, v, E, Eth = y
@@ -83,12 +97,15 @@ def thin_shell_breakout(L_w, v_w, M_bh, rho0, H, cs, kappa, xp=NUMPY, n_steps=70
         return tuple(t * d for d in (v, dv, dE, dEth))
 
     def step(y, uu):
+        # after breakout the step is zero: the state (and its derivatives) stays finite
+        h = xp.where(past_breakout(y[0], y[1]), 0.0, du)
         k1 = rhs(uu, y)
-        k2 = rhs(uu + 0.5 * du, tuple(a + 0.5 * du * b for a, b in zip(y, k1)))
-        k3 = rhs(uu + 0.5 * du, tuple(a + 0.5 * du * b for a, b in zip(y, k2)))
-        k4 = rhs(uu + du, tuple(a + du * b for a, b in zip(y, k3)))
-        y_new = tuple(a + du / 6.0 * (b1 + 2 * b2 + 2 * b3 + b4) for a, b1, b2, b3, b4 in zip(y, k1, k2, k3, k4))
-        y_new = (y_new[0], xp.maximum(y_new[1], 1.0), xp.maximum(y_new[2], 0.0), y_new[3])
+        k2 = rhs(uu + 0.5 * h, tuple(a + 0.5 * h * b for a, b in zip(y, k1)))
+        k3 = rhs(uu + 0.5 * h, tuple(a + 0.5 * h * b for a, b in zip(y, k2)))
+        k4 = rhs(uu + h, tuple(a + h * b for a, b in zip(y, k3)))
+        y_new = tuple(a + h / 6.0 * (b1 + 2 * b2 + 2 * b3 + b4) for a, b1, b2, b3, b4 in zip(y, k1, k2, k3, k4))
+        y_new = (xp.maximum(y_new[0], y[0]), xp.clip(y_new[1], 1.0, xp.minimum(V_MAX * C_CGS, v_w)), xp.maximum(y_new[2], 0.0),
+                 xp.maximum(y_new[3], y[3]))
         return y_new, y_new
 
     R0 = R_init
@@ -101,14 +118,14 @@ def thin_shell_breakout(L_w, v_w, M_bh, rho0, H, cs, kappa, xp=NUMPY, n_steps=70
     v = xp.concatenate([xp.atleast_1d(v0), traj[1]])
     Eth = xp.concatenate([xp.atleast_1d(Eth0), traj[3]])
 
-    # breakout: ln tau(R_s) = ln(c / v_s)
-    g = vertical.log_optical_depth_above(R, kappa, rho0, H, xp) - xp.log(C_CGS / v)
+    # breakout: ln tau(R_s) = ln(c / v_s); i = 0 means the start is already past it
+    g = vertical.log_optical_depth_above(R, kappa, rho0, H, xp) - (log_c - xp.log(v))
     below = g < 0.0
     i = xp.argmax(below)
     ok = xp.any(below) & (i > 0)
     i = xp.maximum(i, 1)
     g0, g1 = g[i - 1], g[i]
-    w = xp.clip(g0 / xp.where(ok, g0 - g1, 1.0), 0.0, 1.0)
+    w = xp.where(ok, xp.clip(g0 / xp.where(ok, g0 - g1, 1.0), 0.0, 1.0), 0.0)
     interp = lambda a: a[i - 1] + w * (a[i] - a[i - 1])
     return {"ok": ok, "t_bo": xp.exp(interp(u)), "R_bo": interp(R), "v_bo": interp(v), "E_th": interp(Eth),
             "t": xp.exp(u), "R": R, "v": v}

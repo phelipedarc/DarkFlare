@@ -63,11 +63,11 @@ class Graham2023(Model):
 
     Options
     -------
-    disk : ``"sg03"`` (default) or ``"free"`` (``aspect_ratio``, ``density``
-        and ``optical_depth`` parameters, c_s = H Omega_K).
+    disk : ``"sg03"`` (default), ``"ss"``, ``"fkr"`` or ``"free"`` (``aspect_ratio``,
+        ``density`` and ``optical_depth`` parameters, c_s = H Omega_K).
     r_in, r_disk : AGN disk radii [r_g] for the quiescent emission (6, 1e4).
     visibility_ratio : flare/AGN band-flux threshold (0.10).
-    opacity : Quantity, opacity for ``disk="free"``.
+    opacity : Quantity, opacity of the ``"ss"`` and ``"fkr"`` disks (default electron scattering).
     """
 
     name = "graham23"
