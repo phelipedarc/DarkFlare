@@ -33,9 +33,9 @@ html_title = f"DarkFlare {release}"
 html_logo = "_static/logo.png"
 html_static_path = ["_static"]
 html_css_files = ["darkflare.css"]
-html_theme_options = {  # dark sidebar matches the logo's black background
+html_theme_options = {  # dark sidebar = logo background (median pixel, rgb 2,2,1)
     "dark_css_variables": {
-        "color-sidebar-background": "#000000",
+        "color-sidebar-background": "#020201",
         "color-sidebar-background-border": "#1f1f1f",
         "color-sidebar-search-background": "#0d0d0d",
         "color-sidebar-search-background--focus": "#141414",
