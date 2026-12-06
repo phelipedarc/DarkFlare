@@ -91,3 +91,26 @@ def test_abmag_round_trip():
     assert np.allclose(m.value, [23.9, 20.0, 0.0], atol=1e-3)
     assert np.allclose(abmag_to_flux(m).value, f.value, rtol=1e-12)
     assert np.isinf(flux_to_abmag(0 * u.uJy).value)
+
+
+def test_band_flux_xray_is_energy_flux():
+    from scipy.integrate import quad
+    from darkflare.xray import xray_range_kev
+    T, R, z, dl = 1e7, 1e13, 0.1, 1e27
+    h, k, c = ac.h.cgs.value, ac.k_B.cgs.value, ac.c.cgs.value
+    e1, e2 = xray_range_kev("swift-xrt")
+
+    def fnu(nu):                         # observed f_nu [erg/s/cm^2/Hz]
+        nr = nu * (1 + z)
+        return (1 + z) * np.pi * R**2 * 2 * h * nr**3 / c**2 / np.expm1(h * nr / (k * T)) / dl**2
+
+    keV_hz = (1 * u.keV).to_value(u.Hz, equivalencies=u.spectral())
+    ref = quad(fnu, e1 * keV_hz, e2 * keV_hz, epsabs=0, epsrel=1e-10, limit=500)[0]
+    f = blackbody_band_flux(T * u.K, R * u.cm, "swift-xrt", z, dl * u.cm)
+    assert f.unit == u.erg / u.s / u.cm**2
+    assert np.isclose(f.value[0], ref, rtol=1e-4)
+    with pytest.raises(ValueError, match="X-ray"):
+        blackbody_band_flux([T, T] * u.K, R * u.cm, ["g", "swift-xrt"], z, dl * u.cm)
+    with pytest.raises(ValueError, match="X-ray"):
+        get_band("swift-xrt").effective_wavelength
+    assert 4000 < get_band("g").effective_wavelength.to_value(u.AA) < 5500

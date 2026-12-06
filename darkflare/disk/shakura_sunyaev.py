@@ -18,7 +18,7 @@ code) used.
     two departures in that code: the factor f is dropped in the middle and
     outer zones, and the inner-zone density scales as m^+1 instead of m^-1.
 
-    To be checked against the book (see audits/disk.md): the inner-zone
+    Open issue, to be checked against the book: the inner-zone
     coefficient 5.5e4 cm is a factor 4 below H = 3 kappa_es Mdot / (8 pi c),
     which gives 2.2e5 m mdot f cm for this Mdot_crit.
 

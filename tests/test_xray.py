@@ -44,6 +44,9 @@ def test_morrison_mccammon_absorption():
     assert transmission(nu, 0.0, 0.0, 0.5) == pytest.approx(1.0)
     # host absorption acts at the rest energy E (1 + z)
     assert transmission(nu, 0.0, 1e21, 1.0) == pytest.approx(np.exp(-1e21 * photoabsorption_cross_section_cm2(np.array(2.0))))
+    # no photoelectric absorption below the hydrogen edge (optical, UV); the host edge is at the rest energy
+    assert transmission(np.array([5e14, 2e15]), 1e22, 1e22, 0.0) == pytest.approx([1.0, 1.0])
+    assert transmission(np.array([2.0e15]), 0.0, 1e22, 1.0)[0] < 1e-3     # 8.3 eV observed, 16.5 eV rest
 
 
 @pytest.mark.parametrize("name", OPTICAL_MODELS)
@@ -124,3 +127,43 @@ def test_xray_jax_matches_numpy(name):
     assert np.allclose(a[big], b[big], rtol=1e-9)
     grad = jax.grad(lambda th: f_jx.jitted(th).sum())(theta)
     assert np.all(np.isfinite(np.asarray(grad)))
+
+
+def test_radiation_temperature_solves_eq20():
+    """T xi(T)^2 = T_bb eta^2 (Chen & Dai 2024 eq. 20) against brentq, including the
+    ln y_max ~ 1-2.7 region where the old fixed-point iteration 2-cycled."""
+    from scipy.optimize import brentq
+    from darkflare.physics.radiation import comptonization_factor, radiation_temperature
+
+    def exact(Tbb, eta, rho):
+        if eta <= 1:
+            return Tbb
+        ln_t = np.log(Tbb * eta**2)
+        f = lambda lt: lt + 2 * np.log(comptonization_factor(np.exp(lt), rho)) - ln_t
+        return np.exp(brentq(f, 0.0, ln_t, xtol=1e-14, rtol=1e-15))
+
+    rho, Tbb, eta = (a.ravel() for a in np.meshgrid(np.geomspace(1e-16, 1e-6, 11), np.geomspace(1e4, 3e7, 12),
+                                                    np.geomspace(0.5, 1e8, 13)))
+    ref = np.array([exact(*a) for a in zip(Tbb, eta, rho)])
+    T = radiation_temperature(Tbb, eta, rho, cap_kev=1e12)
+    assert np.allclose(T, ref, rtol=1e-6, atol=0)
+    # audit cases (old code: 0.854 keV and 1.63e6 K)
+    for Tbb0, eta0, rho0 in ((9.427e6, 2.629, 5.62e-9), (4.67e4, 9.52, 3.57e-8)):
+        assert radiation_temperature(Tbb0, eta0, rho0) == pytest.approx(exact(Tbb0, eta0, rho0), rel=1e-9)
+    assert radiation_temperature(Tbb0, eta0, rho0, n_iter=49) == pytest.approx(
+        radiation_temperature(Tbb0, eta0, rho0, n_iter=50), rel=1e-12)
+
+
+def test_radiation_temperature_jax_gradient():
+    jax = pytest.importorskip("jax")
+    from darkflare.backend import jax_backend
+    from darkflare.physics.radiation import radiation_temperature
+    xp = jax_backend()
+    x0 = np.log(np.array([9.427e6, 2.629, 5.62e-9]))
+    f = jax.jit(lambda x: xp.log(radiation_temperature(*xp.exp(x), xp=xp)))
+    assert float(f(x0)) == pytest.approx(np.log(radiation_temperature(*np.exp(x0))), rel=1e-12)
+    g = np.asarray(jax.grad(f)(x0))
+    h = 1e-6
+    fd = [(np.log(radiation_temperature(*np.exp(x0 + h * e))) - np.log(radiation_temperature(*np.exp(x0 - h * e))))
+          / (2 * h) for e in np.eye(3)]
+    assert np.allclose(g, fd, rtol=1e-5, atol=1e-8)

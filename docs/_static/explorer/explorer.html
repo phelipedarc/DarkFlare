@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DarkFlare parameter-space explorer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+:root { --bg:#fff; --fg:#111113; --muted:#3d3d42; --line:#a9a9b0; --panel:#ececee; --accent:#00456b; --input:#fff;
+        --track:#8c8c93; --selrow:#e3eef8; --hover:#f2f2f4; --tip:rgba(255,255,255,.97); --axis:#222; --labbg:rgba(255,255,255,.85);
+        --hist:#9a9aa2; --prior:#444; --rowline:#c4c4ca; --name:#8b0000;
+        --serif:"STIX Two Text", "STIXGeneral", "Times New Roman", Times, serif; color-scheme:light; }
+:root[data-theme=dark] { --bg:#131416; --fg:#e8e8ea; --muted:#a9a9b1; --line:#3c3d42; --panel:#1e1f23; --accent:#4f9fd6; --input:#1a1b1e;
+        --track:#55565c; --selrow:#1d2c3a; --hover:#202126; --tip:rgba(26,27,30,.97); --axis:#dcdce0; --labbg:rgba(19,20,22,.85);
+        --hist:#6b6b73; --prior:#c8c8cc; --rowline:#34353a; --name:#e0605a; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; font:14px/1.45 var(--serif); color:var(--fg); background:var(--bg); }
+.katex { font-size:1.02em; }
+header { padding:10px 16px 8px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+header h1 { font-size:17px; margin:0; font-weight:600; }
+header span { color:var(--muted); }
+main { display:grid; grid-template-columns:minmax(560px, 1.25fr) minmax(400px, 1fr); }
+#left { padding:10px 12px 14px 16px; border-right:1px solid var(--line); }
+#right { padding:10px 16px 16px 12px; }
+@media (max-width:1000px) { main { grid-template-columns:1fr; } #left { border-right:none; border-bottom:1px solid var(--line); padding-right:16px; } #right { padding-left:16px; } }
+.bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+button, select, input[type=text] { font:inherit; font-size:13px; padding:2px 8px; border:1px solid var(--line); background:var(--input); color:var(--fg); border-radius:4px; }
+button { cursor:pointer; }
+button.on { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+label.chk { display:inline-flex; gap:4px; align-items:center; color:var(--muted); }
+#wrap { position:relative; }
+canvas { display:block; width:100%; cursor:crosshair; }
+.axlab { position:absolute; color:var(--axis); font-size:17px; white-space:nowrap; pointer-events:none; }
+#ylab { transform:translate(-50%, -50%) rotate(-90deg); }
+#tip { position:absolute; pointer-events:none; background:var(--tip); border:1px solid var(--line); border-radius:4px;
+       padding:5px 8px; font-size:13px; display:none; white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,.08); z-index:5; }
+#legend { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:8px; font-size:15.5px; }
+#legend .item { display:inline-flex; align-items:center; gap:5px; cursor:pointer; user-select:none; }
+#legend .item.off { opacity:.3; }
+#legend svg { width:17px; height:17px; }
+h2 { font-size:15px; margin:14px 0 6px; font-weight:600; }
+.note { color:var(--muted); font-size:13px; }
+.filters { display:grid; grid-template-columns:max-content 78px 1fr 78px 20px; gap:4px 8px; align-items:center; }
+.filters .lab { white-space:nowrap; }
+.filters input[type=text] { width:78px; text-align:right; padding:1px 4px; }
+.filters .x { cursor:pointer; color:var(--muted); text-align:center; }
+.dual { position:relative; height:26px; }
+.dual .track { position:absolute; left:0; right:0; top:10px; height:6px; background:var(--track); border-radius:3px; }
+.dual .fill { position:absolute; top:10px; height:6px; background:var(--accent); border-radius:3px; }
+.dual input[type=range] { position:absolute; left:0; top:0; width:100%; height:26px; margin:0; background:none; pointer-events:none; -webkit-appearance:none; appearance:none; }
+.dual input[type=range]::-webkit-slider-thumb { pointer-events:auto; -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); border:3px solid var(--bg); box-shadow:0 0 0 1.5px var(--accent); cursor:pointer; }
+.dual input[type=range]::-moz-range-thumb { pointer-events:auto; width:13px; height:13px; border-radius:50%; background:var(--accent); border:3px solid var(--bg); box-shadow:0 0 0 1.5px var(--accent); cursor:pointer; }
+.dual input[type=range]::-webkit-slider-runnable-track { background:none; }
+.dual input[type=range]::-moz-range-track { background:none; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+td, th { padding:2px 6px; border-bottom:1px solid var(--rowline); text-align:right; font-weight:normal; }
+th { color:var(--muted); }
+td:first-child, th:first-child { text-align:left; }
+tr.sel td { background:var(--selrow); }
+#counts tr[data-k] { cursor:pointer; }
+#counts tr[data-k]:not(.sel):hover td { background:var(--hover); }
+#hists { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; }
+.hist { background:var(--panel); border-radius:5px; padding:5px 8px 3px; }
+.hist .t { font-size:14px; }
+.hist svg { width:100%; height:112px; display:block; }
+.key { display:flex; gap:14px; align-items:center; color:var(--muted); font-size:13px; flex-wrap:wrap; }
+.key i.all { background:var(--hist); }
+.key i.pri { border-top:1.5px dashed var(--prior); height:0 !important; width:16px !important; }
+.key i { display:inline-block; width:14px; height:8px; vertical-align:middle; margin-right:4px; }
+</style></head>
+<body>
+<header><h1><code style="font-size:.95em; color:var(--name)">DarkFlare</code> parameter-space explorer</h1><span id="sub"></span><button id="theme" style="margin-left:auto" title="Switch between light and dark"></button></header>
+<main>
+<section id="left">
+  <div class="bar">
+    <button id="mBox" class="on" title="Drag a rectangle">Box</button>
+    <button id="mLasso" title="Draw a free-form region">Lasso</button>
+    <button id="clear">Clear region</button>
+    <label class="chk"><input type="checkbox" id="showT" checked> transient classes</label>
+  </div>
+  <div id="wrap"><canvas id="cv"></canvas><div id="xlab" class="axlab"></div><div id="ylab" class="axlab"></div><div id="tip"></div></div>
+  <div id="legend"></div>
+  <h2>Prior ranges (all models)</h2>
+  <div id="shared" class="filters"></div>
+  <p class="note">Type values (e.g. 1e8) or drag the handles. A range applies to every model that has the parameter; models without it are not filtered.</p>
+</section>
+<section id="right">
+  <div class="bar"><b>Model</b> <select id="model"></select> <button id="csv" title="Save the flares in the region">Save region (CSV)</button></div>
+  <div id="own" class="filters"></div>
+  <h2 id="htitle"></h2>
+  <div class="key"><span><i id="kSel"></i>region</span><span><i class="all"></i>all flares</span>
+    <span><i class="pri"></i>prior</span><span>(within the ranges)</span></div>
+  <div id="hists" style="margin-top:6px"></div>
+  <h2>Flares in the region <span class="note">(click a row to show that model)</span></h2>
+  <table id="counts"></table>
+  <p class="note">Each point is one prior draw that gives a flare brighter than <span id="faint"></span> (absolute, flare only, LSST <span id="band"></span>);
+  <span class="tex" data-tex="t_{1/2}"></span> is the rest-frame time above half maximum. Histograms give the fraction of draws per bin
+  (logarithmic bins for log-uniform priors).</p>
+</section>
+</main>
+<script src="explorer_data.js"></script>
+<script>
+"use strict";
+const D = window.DARKFLARE_DATA, S = D.series;
+const SERIF = '"STIX Two Text", "STIXGeneral", "Times New Roman", Times, serif';
+const SHARED = ["smbh_mass", "binary_mass", "radius_pc", "radius_rg", "kick_velocity"];
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), tip = document.getElementById("tip");
+const M = {l:64, r:12, t:10, b:54};
+let W = 0, H = 0, dpr = window.devicePixelRatio || 1;
+let mode = "box", drag = null, poly = null, sel = null, cur = Math.max(0, S.findIndex(s => s.rows.length));
+const visible = S.map(() => true);
+const ranges = {};          // "name" (shared) or "k:name" (model k) -> [lo, hi] in parameter units
+
+// ---------- theme ----------
+// Follows the docs page (Furo) or the system; the button overrides until the docs theme changes.
+const root = document.documentElement, THEME_KEY = "darkflare-explorer-theme";
+let dark = false, C = {}, ready = false;
+function parentBody() { try { return window.parent !== window ? window.parent.document.body : null; } catch (e) { return null; } }
+function wantDark() {
+  let t = null; try { t = localStorage.getItem(THEME_KEY); } catch (e) {}
+  const pb = parentBody();
+  t = t || (pb && pb.dataset.theme) || "auto";
+  return t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+}
+function col(c) {               // lighten dark series and class colours on a dark background
+  if (!dark || !/^#[0-9a-f]{6}$/i.test(c)) return c;
+  if (/^#0{6}$/.test(c)) return "#f0f0f0";
+  const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), mix = t => v.map(x => x + (1 - x) * t);
+  let t = 0; while (t < 1 && (([r, g, b]) => .2126 * r + .7152 * g + .0722 * b)(mix(t)) < .38) t += .05;
+  return "#" + mix(t).map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+}
+function applyTheme() {
+  dark = wantDark(); root.dataset.theme = dark ? "dark" : "light";
+  const cs = getComputedStyle(root);
+  ["bg", "fg", "muted", "line", "axis", "labbg", "hist", "prior"].forEach(k => { C[k] = cs.getPropertyValue("--" + k).trim(); });
+  document.getElementById("theme").textContent = dark ? "Light mode" : "Dark mode";
+  if (ready) { renderLegend(); draw(); update(); }
+}
+document.getElementById("theme").onclick = () => { try { localStorage.setItem(THEME_KEY, dark ? "light" : "dark"); } catch (e) {} applyTheme(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+if (parentBody()) new MutationObserver(() => { try { localStorage.removeItem(THEME_KEY); } catch (e) {} applyTheme(); })
+  .observe(parentBody(), {attributes:true, attributeFilter:["data-theme"]});
+applyTheme();
+
+// ---------- LaTeX ----------
+function tex(s, display) {
+  if (window.katex) { try { return katex.renderToString(s, {throwOnError:false, displayMode:!!display}); } catch (e) {} }
+  return s.replace(/\\mathrm\{([^}]*)\}/g, "$1").replace(/[\\{}]/g, "");
+}
+function ptex(p) { return p.tex + (p.unit_tex ? `\\;[${p.unit_tex}]` : ""); }
+document.querySelectorAll(".tex").forEach(e => { e.innerHTML = tex(e.dataset.tex); });
+document.getElementById("sub").innerHTML = `LSST ${D.band} band · ${S[0].n_drawn} prior draws per model · ${D.version}`;
+document.getElementById("faint").innerHTML = tex(`M = ${D.faintest}`);
+document.getElementById("band").textContent = D.band;
+
+// ---------- data space ----------
+let xs = [], ys = [];
+S.forEach(s => s.rows.forEach(r => { xs.push(r[0]); ys.push(r[1]); }));
+D.transients.forEach(t => { xs.push(t.x[0], t.x[1]); ys.push(t.y[0], t.y[1]); });
+const X0 = Math.floor(Math.min(...xs) - 0.2), X1 = Math.ceil(Math.max(...xs) + 0.2);
+const Yb = Math.floor(Math.min(...ys) - 0.8), Yf = Math.ceil(Math.max(...ys) + 0.5);
+const px = x => M.l + (x - X0) / (X1 - X0) * (W - M.l - M.r);
+const py = y => M.t + (y - Yb) / (Yf - Yb) * (H - M.t - M.b);
+const ix = p => X0 + (p - M.l) / (W - M.l - M.r) * (X1 - X0);
+const iy = p => Yb + (p - M.t) / (H - M.t - M.b) * (Yf - Yb);
+
+// ---------- filters ----------
+function pidx(s, name) { return s.params.findIndex(p => p.name === name); }
+function passes(s, k, r) {
+  for (const key in ranges) {
+    const [own, name] = key.includes(":") ? key.split(":") : [null, key];
+    if (own !== null && +own !== k) continue;
+    const i = pidx(s, name); if (i < 0) continue;
+    const v = r[3 + i], [lo, hi] = ranges[key];
+    if (v < lo * (1 - 1e-9) || v > hi * (1 + 1e-9)) return false;
+  }
+  return true;
+}
+const shown = (s, k) => s.rows.filter(r => passes(s, k, r));
+function inside(r) {
+  if (!sel) return false;
+  if (sel.type === "box") return r[0] >= sel.x0 && r[0] <= sel.x1 && r[1] >= sel.y0 && r[1] <= sel.y1;
+  let c = false; const P = sel.pts, x = r[0], y = r[1];
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++)
+    if (((P[i][1] > y) !== (P[j][1] > y)) && (x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0])) c = !c;
+  return c;
+}
+
+function fmt(v) {
+  if (!isFinite(v)) return "–";
+  const a = Math.abs(v);
+  if (a >= 1e4 || (a > 0 && a < 1e-2)) { const e = Math.floor(Math.log10(a)), m = v / 10 ** e; return (Math.abs(m - 1) < 5e-3 ? "" : (+m.toPrecision(3)) + "e") + (Math.abs(m - 1) < 5e-3 ? "1e" + e : e); }
+  return (+v.toPrecision(3)).toString();
+}
+function texnum(v) {
+  if (!isFinite(v)) return "\\text{–}";
+  const a = Math.abs(v);
+  if (a >= 1e4 || (a > 0 && a < 1e-2)) { const e = Math.floor(Math.log10(a)), m = +(v / 10 ** e).toPrecision(3); return (m === 1 ? "" : m + "\\times") + "10^{" + e + "}"; }
+  return (+v.toPrecision(3)).toString();
+}
+
+function filterRow(container, key, p) {
+  const lo0 = p.lo, hi0 = p.hi, L = v => p.log ? Math.log10(v) : v, E = t => p.log ? 10 ** t : t, N = 400;
+  const row = document.createElement("div"); row.style.display = "contents";
+  row.innerHTML = `<span class="lab">${tex(ptex(p))}</span><input type="text"><div class="dual"><div class="track"></div><div class="fill"></div>
+    <input type="range" min="0" max="${N}" value="0"><input type="range" min="0" max="${N}" value="${N}"></div><input type="text"><span class="x" title="Reset">×</span>`;
+  container.appendChild(row);
+  const [tLo, tHi] = row.querySelectorAll("input[type=text]"), [sLo, sHi] = row.querySelectorAll("input[type=range]"), fill = row.querySelector(".fill");
+  const toS = v => Math.round((L(v) - L(lo0)) / (L(hi0) - L(lo0)) * N), toV = s => E(L(lo0) + s / N * (L(hi0) - L(lo0)));
+  function set(lo, hi, from) {
+    lo = Math.max(lo0, Math.min(lo, hi0)); hi = Math.max(lo0, Math.min(hi, hi0)); if (lo > hi) [lo, hi] = [hi, lo];
+    if (from !== "s") { sLo.value = toS(lo); sHi.value = toS(hi); }
+    if (from !== "t") { tLo.value = fmt(lo); tHi.value = fmt(hi); }
+    fill.style.left = (sLo.value / N * 100) + "%"; fill.style.width = ((sHi.value - sLo.value) / N * 100) + "%";
+    const full = lo <= lo0 * (1 + 1e-9) && hi >= hi0 * (1 - 1e-9);
+    if (full) delete ranges[key]; else ranges[key] = [lo, hi];
+    update();
+  }
+  sLo.oninput = () => { if (+sLo.value > +sHi.value) sLo.value = sHi.value; set(toV(+sLo.value), toV(+sHi.value), "s"); };
+  sHi.oninput = () => { if (+sHi.value < +sLo.value) sHi.value = sLo.value; set(toV(+sLo.value), toV(+sHi.value), "s"); };
+  const typed = () => { const a = parseFloat(tLo.value), b = parseFloat(tHi.value); if (isFinite(a) && isFinite(b)) set(a, b, "t"); };
+  tLo.onchange = typed; tHi.onchange = typed;
+  row.querySelector(".x").onclick = () => set(lo0, hi0);
+  const r0 = ranges[key]; set(r0 ? r0[0] : lo0, r0 ? r0[1] : hi0);
+}
+
+function buildShared() {
+  const box = document.getElementById("shared"); box.innerHTML = "";
+  SHARED.forEach(name => {
+    const ps = S.map(s => s.params.find(p => p.name === name)).filter(Boolean);
+    if (!ps.length) return;
+    const p = Object.assign({}, ps[0], {lo: Math.min(...ps.map(q => q.lo)), hi: Math.max(...ps.map(q => q.hi)), log: ps.some(q => q.log)});
+    filterRow(box, name, p);
+  });
+}
+function buildOwn() {
+  const box = document.getElementById("own"); box.innerHTML = "";
+  const own = S[cur].params.filter(p => !SHARED.includes(p.name));
+  if (own.length) { const h = document.createElement("div"); h.style.gridColumn = "1 / -1"; h.className = "note"; h.textContent = `Ranges of this model's own parameters:`; box.appendChild(h); }
+  own.forEach(p => filterRow(box, `${cur}:${p.name}`, p));
+}
+
+// ---------- plot ----------
+function resize() {
+  W = cv.parentElement.clientWidth; H = Math.round(Math.max(340, Math.min(window.innerHeight - 190, W * 0.7)));
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px"; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const xl = document.getElementById("xlab"), yl = document.getElementById("ylab");
+  xl.innerHTML = tex("\\text{rest-frame time above half maximum, } t_{1/2}\\;[\\mathrm{d}]");
+  yl.innerHTML = tex(`\\text{peak absolute magnitude, } M_{${D.band}}`);
+  xl.style.left = (M.l + (W - M.l - M.r) / 2 - xl.offsetWidth / 2) + "px"; xl.style.top = (H - 27) + "px";
+  yl.style.left = "12px"; yl.style.top = (M.t + (H - M.t - M.b) / 2) + "px";
+  draw();
+}
+function marker(m, x, y, r) {
+  ctx.beginPath();
+  if (m === "^") { ctx.moveTo(x, y - r * 1.2); ctx.lineTo(x + r * 1.1, y + r * .8); ctx.lineTo(x - r * 1.1, y + r * .8); ctx.closePath(); }
+  else if (m === "s") ctx.rect(x - r * .9, y - r * .9, r * 1.8, r * 1.8);
+  else if (m === "v") { ctx.moveTo(x, y + r * 1.2); ctx.lineTo(x + r * 1.1, y - r * .8); ctx.lineTo(x - r * 1.1, y - r * .8); ctx.closePath(); }
+  else if (m === "D") { ctx.moveTo(x, y - r * 1.2); ctx.lineTo(x + r * 1.2, y); ctx.lineTo(x, y + r * 1.2); ctx.lineTo(x - r * 1.2, y); ctx.closePath(); }
+  else ctx.arc(x, y, r, 0, 2 * Math.PI);
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save(); ctx.beginPath(); ctx.rect(M.l, M.t, W - M.l - M.r, H - M.t - M.b); ctx.clip();
+  const showT = document.getElementById("showT").checked;
+  if (showT) D.transients.forEach(t => {
+    const a = px(t.x[0]), b = px(t.x[1]), c = py(Math.min(...t.y)), d = py(Math.max(...t.y));
+    ctx.fillStyle = col(t.color) + "30"; ctx.fillRect(a, c, b - a, d - c); ctx.strokeStyle = col(t.color); ctx.lineWidth = 2; ctx.strokeRect(a, c, b - a, d - c);
+  });
+  S.forEach((s, k) => {
+    if (!visible[k]) return;
+    shown(s, k).forEach(r => {
+      const on = inside(r);
+      ctx.globalAlpha = sel ? (on ? .95 : .15) : .78; ctx.fillStyle = col(s.color); ctx.strokeStyle = C.bg; ctx.lineWidth = .5;
+      marker(s.marker, px(r[0]), py(r[1]), on ? 6.2 : 5.2); ctx.fill(); ctx.stroke();
+    });
+  });
+  ctx.globalAlpha = 1;
+  if (showT) {
+    ctx.font = `13.5px ${SERIF}`; ctx.textBaseline = "top"; ctx.textAlign = "left";
+    // first label position (inside the box, above it, below it) that overlaps no earlier label; else none (hover still names it)
+    const placed = [], hit = (p, q) => p[0] < q[0] + q[2] && q[0] < p[0] + p[2] && p[1] < q[1] + q[3] && q[1] < p[1] + p[3];
+    D.transients.forEach(t => {
+      const a = px(t.x[0]), b = px(t.x[1]), c = py(Math.min(...t.y)), d = py(Math.max(...t.y)), w = ctx.measureText(t.label).width + 4;
+      const r = [[a + 1, c + 2], [b - w - 1, c + 2], [a, c - 18], [b - w, c - 18], [a, d + 2], [b - w, d + 2]]
+        .map(([x, y]) => [x, y, w, 17]).find(r => r[0] >= M.l && r[0] + r[2] <= W - M.r && r[1] >= M.t && r[1] + 17 <= H - M.b && !placed.some(q => hit(r, q)));
+      if (!r) return;
+      placed.push(r);
+      ctx.fillStyle = C.labbg; ctx.fillRect(r[0], r[1], r[2], 17); ctx.fillStyle = C.axis; ctx.fillText(t.label, r[0] + 2, r[1] + 1.5);
+    });
+  }
+  ctx.strokeStyle = C.axis; ctx.lineWidth = 1.2; ctx.setLineDash([5, 3]);
+  const sh = drag ? {type:"box", x0:Math.min(drag.x0, drag.x1), x1:Math.max(drag.x0, drag.x1), y0:Math.min(drag.y0, drag.y1), y1:Math.max(drag.y0, drag.y1)} : poly ? {type:"poly", pts:poly} : sel;
+  if (sh && sh.type === "box") ctx.strokeRect(px(sh.x0), py(sh.y0), px(sh.x1) - px(sh.x0), py(sh.y1) - py(sh.y0));
+  if (sh && sh.type === "poly" && sh.pts.length > 1) { ctx.beginPath(); sh.pts.forEach((p, i) => i ? ctx.lineTo(px(p[0]), py(p[1])) : ctx.moveTo(px(p[0]), py(p[1]))); if (!poly) ctx.closePath(); ctx.stroke(); }
+  ctx.setLineDash([]); ctx.restore();
+  // axes
+  ctx.strokeStyle = C.axis; ctx.lineWidth = 1; ctx.strokeRect(M.l, M.t, W - M.l - M.r, H - M.t - M.b);
+  ctx.fillStyle = C.axis; ctx.textBaseline = "top";
+  for (let e = X0; e <= X1; e++) {
+    const x = px(e); ctx.beginPath(); ctx.moveTo(x, H - M.b); ctx.lineTo(x, H - M.b - 6); ctx.stroke();
+    ctx.font = `15px ${SERIF}`; ctx.textAlign = "right"; ctx.fillText("10", x + 1, H - M.b + 6);
+    ctx.font = `11.5px ${SERIF}`; ctx.textAlign = "left"; ctx.fillText(String(e).replace("-", "−"), x + 1, H - M.b + 2);
+    for (let m = 2; m < 10 && e < X1; m++) { const xm = px(e + Math.log10(m)); ctx.beginPath(); ctx.moveTo(xm, H - M.b); ctx.lineTo(xm, H - M.b - 3); ctx.stroke(); }
+  }
+  ctx.font = `15px ${SERIF}`; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+  for (let y = Math.ceil(Yb / 5) * 5; y <= Yf; y += 5) { const yy = py(y); ctx.beginPath(); ctx.moveTo(M.l, yy); ctx.lineTo(M.l + 6, yy); ctx.stroke(); ctx.fillText(String(y).replace("-", "−"), M.l - 5, yy); }
+  for (let y = Math.ceil(Yb); y <= Yf; y++) { const yy = py(y); ctx.beginPath(); ctx.moveTo(M.l, yy); ctx.lineTo(M.l + 3, yy); ctx.stroke(); }
+}
+
+// ---------- interaction ----------
+function pos(e) { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
+cv.addEventListener("mousedown", e => { const [x, y] = pos(e); if (mode === "box") drag = {x0:ix(x), y0:iy(y), x1:ix(x), y1:iy(y)}; else poly = [[ix(x), iy(y)]]; e.preventDefault(); });
+window.addEventListener("mousemove", e => {
+  const [x, y] = pos(e);
+  if (drag) { drag.x1 = ix(x); drag.y1 = iy(y); draw(); return; }
+  if (poly) { poly.push([ix(x), iy(y)]); draw(); return; }
+  hover(x, y);
+});
+window.addEventListener("mouseup", () => {
+  if (drag) { const b = {type:"box", x0:Math.min(drag.x0, drag.x1), x1:Math.max(drag.x0, drag.x1), y0:Math.min(drag.y0, drag.y1), y1:Math.max(drag.y0, drag.y1)};
+    drag = null; if (Math.abs(px(b.x1) - px(b.x0)) > 4 && Math.abs(py(b.y1) - py(b.y0)) > 4) { sel = b; follow(); } update(); }
+  if (poly) { if (poly.length > 3) { sel = {type:"poly", pts:poly}; follow(); } poly = null; update(); }
+});
+// after a new region, show the visible model with the most flares inside it
+function follow() {
+  let best = -1, bn = 0;
+  S.forEach((s, k) => { if (visible[k]) { const n = shown(s, k).filter(inside).length; if (n > bn) { bn = n; best = k; } } });
+  if (best >= 0) pick(best);
+}
+cv.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+function hover(x, y) {
+  if (x < M.l || x > W - M.r || y < M.t || y > H - M.b) { tip.style.display = "none"; return; }
+  let best = null, bd = 49;
+  S.forEach((s, k) => { if (visible[k]) shown(s, k).forEach(r => { const d = (px(r[0]) - x) ** 2 + (py(r[1]) - y) ** 2; if (d < bd) { bd = d; best = [s, r]; } }); });
+  let h = "";
+  if (best) {
+    const [s, r] = best;
+    h = `<b style="color:${col(s.color)}">${s.label}</b><br>${tex(`t_{1/2} = ${texnum(10 ** r[0])}\\,\\mathrm{d},\\; M = ${r[1].toFixed(2)},\\; t_\\mathrm{peak} = ${texnum(10 ** r[2])}\\,\\mathrm{d}`)}`;
+    s.params.forEach((p, i) => { h += `<br>${tex(`${p.tex} = ${texnum(r[3 + i])}${p.unit_tex ? "\\," + p.unit_tex : ""}`)}`; });
+  }
+  if (document.getElementById("showT").checked) {
+    const dx = ix(x), dy = iy(y);
+    D.transients.filter(t => dx >= t.x[0] && dx <= t.x[1] && dy >= Math.min(...t.y) && dy <= Math.max(...t.y)).forEach(t => {
+      h += (h ? '<hr style="border:none;border-top:1px solid var(--line);margin:4px 0">' : "") + `<b style="color:${col(t.color)}">${t.label}</b> ` +
+        tex(`t_{1/2} = 10^{${t.x[0]}}\\text{–}10^{${t.x[1]}}\\,\\mathrm{d},\\; M = ${Math.max(...t.y)}\\text{ to }${Math.min(...t.y)}`) +
+        `<br><span style="color:var(--muted)">${t.ref}</span>`;
+    });
+  }
+  if (!h) { tip.style.display = "none"; return; }
+  tip.innerHTML = h; tip.style.display = "block";
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = (x + 14 + tw > W ? Math.max(0, x - tw - 14) : x + 14) + "px"; tip.style.top = Math.max(0, Math.min(y - 10, H - th)) + "px";
+}
+
+// ---------- legend and model menu ----------
+const legend = document.getElementById("legend"), menu = document.getElementById("model");
+function svgMarker(m, c) {
+  const p = {"^":'<polygon points="6,1 11,10 1,10"/>', "s":'<rect x="2" y="2" width="8" height="8"/>', "D":'<polygon points="6,.5 11.5,6 6,11.5 .5,6"/>', "v":'<polygon points="6,11 11,2 1,2"/>'}[m] || '<circle cx="6" cy="6" r="5"/>';
+  return `<svg viewBox="0 0 12 12" fill="${c}">${p}</svg>`;
+}
+S.forEach((s, k) => {
+  const it = document.createElement("span"); it.className = "item"; it.title = "Click to hide or show";
+  it.onclick = () => { visible[k] = !visible[k]; it.classList.toggle("off", !visible[k]); update(); };
+  legend.appendChild(it);
+  const o = document.createElement("option"); o.value = k; o.textContent = s.label; menu.appendChild(o);
+});
+function renderLegend() { [...legend.children].forEach((it, k) => { it.innerHTML = svgMarker(S[k].marker, col(S[k].color)) + `<span>${S[k].label}</span>`; }); }
+function pick(k) { if (k === cur) return; cur = k; menu.value = k; buildOwn(); update(); }
+menu.value = cur; menu.onchange = () => pick(+menu.value);
+document.getElementById("counts").onclick = e => { const tr = e.target.closest("tr[data-k]"); if (tr) pick(+tr.dataset.k); };
+document.getElementById("mBox").onclick = () => setMode("box");
+document.getElementById("mLasso").onclick = () => setMode("lasso");
+document.getElementById("clear").onclick = () => { sel = null; update(); };
+document.getElementById("showT").onchange = draw;
+function setMode(m) { mode = m; document.getElementById("mBox").classList.toggle("on", m === "box"); document.getElementById("mLasso").classList.toggle("on", m === "lasso"); }
+
+// ---------- histograms ----------
+function histSVG(p, i, rows, chosen, color, key) {
+  const n = 18, L = v => p.log ? Math.log10(v) : v, lo = L(p.lo), hi = L(p.hi), w = (hi - lo) / n;
+  const cnt = vals => { const c = new Array(n).fill(0); vals.forEach(v => { const t = (L(v) - lo) / (hi - lo); if (t >= 0 && t <= 1) c[Math.min(n - 1, Math.floor(t * n))]++; }); const s = vals.length || 1; return c.map(x => x / s); };
+  const all = cnt(rows.map(r => r[3 + i])), sc = cnt(chosen.map(r => r[3 + i]));
+  const rg = ranges[p.name] || ranges[key] || [p.lo, p.hi], flo = Math.max(lo, L(rg[0])), fhi = Math.min(hi, L(rg[1]));
+  const prior = (p.prior === "uniform" || p.prior === "loguniform") ? all.map((_, j) => Math.max(0, Math.min(lo + (j + 1) * w, fhi) - Math.max(lo + j * w, flo)) / Math.max(fhi - flo, 1e-12)) : null;
+  const ymax = Math.max(...all, ...sc, ...(prior || [0]), 1e-9) * 1.08;
+  const Wd = 200, Hd = 112, l = 3, r = 3, t = 3, bt = 17, bw = (Wd - l - r) / n, Y = v => t + (1 - v / ymax) * (Hd - t - bt), X = v => l + (v - lo) / (hi - lo) * (Wd - l - r);
+  let g = `<svg viewBox="0 0 ${Wd} ${Hd}" preserveAspectRatio="none">`;
+  if (flo > lo) g += `<rect x="${l}" y="${t}" width="${X(flo) - l}" height="${Hd - bt - t}" fill="${C.fg}" fill-opacity=".07"/>`;
+  if (fhi < hi) g += `<rect x="${X(fhi)}" y="${t}" width="${Wd - r - X(fhi)}" height="${Hd - bt - t}" fill="${C.fg}" fill-opacity=".07"/>`;
+  all.forEach((v, j) => { g += `<rect x="${l + j * bw + .5}" y="${Y(v)}" width="${bw - 1}" height="${Hd - bt - Y(v)}" fill="${C.hist}"/>`; });
+  if (chosen.length) sc.forEach((v, j) => { g += `<rect x="${l + j * bw + 2}" y="${Y(v)}" width="${bw - 4}" height="${Hd - bt - Y(v)}" fill="${color}" fill-opacity=".85"/>`; });
+  if (prior) { let d = ""; prior.forEach((v, j) => { d += `${j ? "L" : "M"}${l + j * bw},${Y(v)}L${l + (j + 1) * bw},${Y(v)}`; }); g += `<path d="${d}" fill="none" stroke="${C.prior}" stroke-dasharray="4 3" stroke-width="1.1"/>`; }
+  g += `<line x1="${l}" x2="${Wd - r}" y1="${Hd - bt}" y2="${Hd - bt}" stroke="${C.muted}"/>`;
+  [lo, (lo + hi) / 2, hi].forEach((v, j) => {
+    const a = j === 0 ? "start" : j === 2 ? "end" : "middle", txt = p.log ? fmt(10 ** v) : fmt(v);
+    g += `<text x="${l + j * (Wd - l - r) / 2}" y="${Hd - 3}" font-size="10.5" font-family='${SERIF}' text-anchor="${a}" fill="${C.muted}">${txt}</text>`;
+  });
+  return g + "</svg>";
+}
+
+function update() {
+  draw();
+  const s = S[cur], rows = shown(s, cur), chosen = sel && visible[cur] ? rows.filter(inside) : [];
+  document.getElementById("kSel").style.background = col(s.color);
+  const nr = Object.keys(ranges).length;
+  document.getElementById("htitle").innerHTML = `${s.label}: ` + (sel ? `${chosen.length} of ${rows.length} flares in the region` : `${rows.length} flares`) +
+    (nr ? ` <span class="note">(of ${s.rows.length})</span>` : "") + (visible[cur] ? "" : ' <span class="note">(hidden)</span>');
+  document.getElementById("hists").innerHTML = s.params.map((p, i) => `<div class="hist"><div class="t">${tex(ptex(p))}${p.log ? ' <span class="note">log</span>' : ""}</div>${histSVG(p, i, rows, chosen, col(s.color), `${cur}:${p.name}`)}</div>`).join("");
+  let t = "<tr><th>model</th><th>in region</th><th>flares in ranges</th><th>flares</th><th>drawn</th></tr>";
+  S.forEach((m, k) => {
+    const r = shown(m, k), n = sel && visible[k] ? r.filter(inside).length : null;
+    t += `<tr data-k="${k}" class="${k === cur ? "sel" : ""}" title="Show ${m.label}"><td><span style="color:${col(m.color)}">●</span> ${m.label}</td><td>${sel ? (visible[k] ? n : "hidden") : "–"}</td><td>${r.length}</td><td>${m.rows.length}</td><td>${m.n_drawn}</td></tr>`;
+  });
+  document.getElementById("counts").innerHTML = t;
+}
+
+document.getElementById("csv").onclick = () => {
+  if (!sel) { alert("Draw a region on the plot first."); return; }
+  let out = "model,t_half_d,M_peak,t_peak_d,parameter,value,unit\n";
+  S.forEach((s, k) => { if (visible[k]) shown(s, k).filter(inside).forEach(r => s.params.forEach((p, i) => out += `${s.key},${10 ** r[0]},${r[1]},${10 ** r[2]},${p.name},${r[3 + i]},${p.unit}\n`)); });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([out], {type:"text/csv"})); a.download = `darkflare_region_${D.band}.csv`; a.click();
+};
+
+window.addEventListener("resize", resize);
+try {               // embedded in the docs: grow the iframe to the page height (no inner scrollbar)
+  const fe = window.frameElement;
+  if (fe) new ResizeObserver(() => { fe.style.height = Math.ceil(document.body.getBoundingClientRect().height) + 2 + "px"; }).observe(document.body);
+} catch (e) {}
+ready = true; renderLegend(); buildShared(); buildOwn(); resize(); update();
+</script>
+</body></html>

@@ -7,3 +7,6 @@ dist/
 .ipynb_checkpoints/
 .venv/
 env/
+docs/_build/
+examples/figures/
+.claude/

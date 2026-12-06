@@ -34,7 +34,7 @@ def eddington_rate_cgs(M, efficiency=0.1):
 
 def mck19_disk_temperature(r, M, mdot, xp=NUMPY):
     """McKernan et al. (2019) §2.5: T(r) = T_max r^{-3/4}, r = R / (G M / c^2),
-    T_max = 6e5 K (M / 1e8 Msun)^{-1/4} mdot^{1/4} (M^{-1/4}: see audits/mck19.md)."""
+    T_max = 6e5 K (M / 1e8 Msun)^{-1/4} mdot^{1/4} (M^{-1/4}: see the mck19 model page in the documentation)."""
     t_max = 6e5 * (M / (1e8 * M_SUN_CGS)) ** -0.25 * mdot**0.25
     return t_max * r**-0.75
 

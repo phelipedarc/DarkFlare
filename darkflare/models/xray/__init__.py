@@ -17,9 +17,8 @@ Compton) emission.  They follow the same interface as the optical family
 
 Thermal models of the optical family already return X-ray band fluxes from
 their photosphere (``Model.evaluate(..., band="swift-xrt")``); this package
-is for papers whose X-ray emission needs its own physics.  Each model gets an
-audit (``audits/<model>.md``) and a page (``docs/models/<model>.md``) as in
-the optical family.
+is for papers whose X-ray emission needs its own physics.  Each model gets a
+page, ``docs/models/<model>.rst``, as in the optical family.
 
 Models: ``chen24`` (Chen & Dai 2024: jet breakout, disk-cocoon and jet-cocoon cooling).
 """

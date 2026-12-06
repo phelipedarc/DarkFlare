@@ -1,0 +1,166 @@
+``ma24``: Ma, Wang, Wu & Wang (2024)
+====================================
+
+Ma, Wang, Wu & Wang 2024, "Electromagnetic Flares Associated with
+Gravitational Waves from Binary Black Hole Mergers in AGN Accretion Disks"
+(`arXiv:2409.18567 <https://arxiv.org/abs/2409.18567>`_).
+
+Scenario
+--------
+
+Two black holes merge inside an AGN disk. The kicked remnant stays near the
+mid-plane and accretes gas at the Bondi–Hoyle–Lyttleton (BHL) rate, far above
+Eddington. This powers an isotropic outflow, a jet, or both. Each drives a shock
+up through the disk. Once the shock breaks out (reaches the height where
+photons can outrun it), its heat diffuses out as a UV/optical flare. The four
+blackbody components are the outflow, the jet head, the disk cocoon (shocked
+disk gas around the jet) and the jet cocoon (shocked jet material); the
+selected ones add up (see :doc:`../models`).
+
+Building the light curve
+------------------------
+
+Times are rest-frame (observed: :math:`1+z` times longer);
+:math:`t_\mathrm{BHL}` is counted from the merger, :math:`t` from launch. The remnant (mass
+:math:`M_\mathrm{bh}`, kick :math:`v_k`) accretes gas of mid-plane density
+:math:`\rho_0`. The outflow (velocity :math:`v_w`) and the jet carry fractions
+:math:`\eta_w` and :math:`\eta_j` of the accretion power:
+
+.. math::
+
+   \dot M_\mathrm{BHL} = \frac{4\pi G^2 M_\mathrm{bh}^2\rho_0}{v_k^3},\qquad
+   t_\mathrm{BHL} = \frac{G M_\mathrm{bh}}{v_k^3},\qquad
+   L_w = \eta_w \dot M_\mathrm{BHL} v_w^2,\qquad L_j = \eta_j \dot M_\mathrm{BHL} c^2.
+
+The outflow is a thin shell (radius :math:`R_s`, velocity :math:`v_s`, mass
+:math:`M_s`) pushed by the shocked-wind pressure :math:`P_\mathrm{in}`. The gas
+at height :math:`h` has density :math:`\rho(h) = \rho_0 e^{-h^2/2H^2}`, taken
+at :math:`h = R_s` (scale height :math:`H`, sound speed :math:`c_s`). Its
+forward shock stores thermal energy :math:`E_\mathrm{th}`. It breaks out at :math:`R_\mathrm{bo}` (time
+:math:`t_\mathrm{bo}`), where the optical depth :math:`\tau` above it (opacity
+:math:`\kappa`) is :math:`c/v_s`, and the heat diffuses out to the photosphere
+:math:`R_\mathrm{ph}` (:math:`\tau = 1`):
+
+.. math::
+
+   \frac{d(M_s v_s)}{dt} = 4\pi R_s^2\left[P_\mathrm{in} - \rho(R_s)c_s^2\right]
+   - \frac{G\,(M_\mathrm{bh} + M_s/2)\,M_s}{R_s^2},\qquad
+   \frac{dE_\mathrm{th}}{dt} = \frac{9}{8}\pi R_s^2\,4\rho(R_s)\,v_s^3,
+
+   \tau(R) = \int_R^\infty \kappa\rho\,dR',\qquad
+   t_{d,\mathrm{bo}} = \int_{R_\mathrm{bo}}^{R_\mathrm{ph}}
+   \frac{6\kappa\rho\,(R - R_\mathrm{bo})}{c}\,dR.
+
+The jet head (opening angle :math:`\theta_0`) moves at :math:`\beta_h c`, set by
+the ratio :math:`\tilde L` of jet energy density to ambient rest-mass energy
+density. Until breakout at :math:`t_\mathrm{bre}` the jet gives energy
+:math:`E_c` to the two cocoons, half each (twice paper eq. 15):
+
+.. math::
+
+   \beta_h = \frac{1}{1 + \tilde L^{-1/2}},\qquad
+   \tilde L = \left(\frac{L_j}{\rho_0 t^2\theta_0^4 c^5}\right)^{2/5},\qquad
+   E_c = \int_0^{t_\mathrm{bre}} L_j(1 - \beta_h)\,dt.
+
+The head breaks out when photons ahead of it escape:
+:math:`\beta_h c t + d_\mathrm{bre} = H`, with
+:math:`d_\mathrm{bre}=1/(\kappa\rho_0\beta_h)` (Chen & Dai 2024). It releases
+:math:`E_\mathrm{th} = L_h t_d`, where :math:`L_h = \Sigma_j\rho_0\beta_h^3c^3`,
+:math:`\Sigma_j = L_j\theta_0^2/(4cP_c)` is the jet cross-section and
+:math:`P_c` the cocoon pressure.
+
+Each component releases :math:`E_\mathrm{th}` over a time :math:`t_d`, with
+:math:`s` the time since :math:`t_\mathrm{BHL} + t_\mathrm{bo}` (outflow) or
+:math:`t_\mathrm{BHL} + t_\mathrm{bre}` (jet). The radius is
+:math:`R = R_\mathrm{ph}` (outflow, jet head) or :math:`R = V^{1/3} + vs` for a
+cocoon of volume :math:`V` expanding at :math:`v`; :math:`\sigma` is the
+Stefan–Boltzmann constant (paper eq. 19):
+
+.. math::
+
+   L = \frac{E_\mathrm{th}}{t_d}\left(1 - e^{-s/t_d}\right)\ (0 < s < t_d),\qquad
+   L = \frac{E_\mathrm{th}}{t_d}(e - 1)\,e^{-s/t_d}\ (s \ge t_d),\qquad
+   T_\mathrm{eff} = \left(\frac{L}{4\pi R^2\sigma}\right)^{1/4}.
+
+Rising phase
+------------
+
+The rise is the first branch of eq. 19, from the paper (after Chatzopoulos et
+al. 2012): it lasts one release time :math:`t_d`. The cocoons' growing
+:math:`R` can shift their band peaks. At the defaults (Table 1 outflow values,
+with SMBH Eddington ratio :math:`\dot m = 0.1` chosen by ``DarkFlare``) the outflow has
+:math:`t_\mathrm{BHL}` = 8.5 d, :math:`t_\mathrm{bo}` = 2.5 d and
+:math:`t_{d,\mathrm{bo}}` = 0.66 d, so it starts 11.0 d and peaks 11.7 d after
+the merger (13.2 and 14.0 d observed at z = 0.2). The jet head rises in about
+5 min. The paper gives no cocoon release time; ``DarkFlare`` uses Chen & Dai's
+(2024): 1.9 d for the disk cocoon at the defaults, 11.6 d at :math:`f_r` = 3500
+(the paper's Table 1 disk cocoon rises over about 12 d).
+
+Main assumptions
+----------------
+
+* Disk: Sirko & Goodman (2003) at :math:`r = 2 f_r R_g` from the SMBH
+  (:math:`R_g = G M_\mathrm{SMBH}/c^2`; :math:`f_r` in Schwarzschild radii);
+  pressure :math:`\rho c_s^2`; :math:`\kappa` = 0.4 cm\ :sup:`2` g\ :sup:`-1`
+  (electron scattering). The remnant's motion and any pre-merger cavity are
+  neglected.
+* Outflow start (``DarkFlare`` choice, not in the paper): a Weaver et al. (1977)
+  energy-conserving wind bubble whose shell has slowed to :math:`v_w/10`.
+  It starts earlier if it would then be beyond :math:`0.5H`, but never faster
+  than :math:`v_w/2`. If :math:`\tau \le c/v_s` already at the start, there is
+  no outflow flare. :math:`v_s \le \min(v_w, 0.99c)`; the shell is frozen after
+  breakout.
+* Jet: a uniform layer (:math:`\rho_0`, :math:`H`) as in Chen & Dai (2024);
+  head breakout at :math:`\tau = 1/\beta_h`; head release time
+  :math:`t_d = \max(t_{d,\mathrm{bo}}, t_h)`, with
+  :math:`t_h = 1/(\kappa\rho_0\beta_h^2 c)` (Chen & Dai eq. 15).
+* :math:`\theta_0` is not in the paper (default 0.2 rad). :math:`\beta_h` and
+  :math:`t_\mathrm{bre}` depend only on :math:`\eta_j/\theta_0^4`, so the two
+  are partly degenerate.
+* Cocoons (Chen & Dai 2024): the disk cocoon gets :math:`E_c/2`, the jet cocoon
+  (speed :math:`\le 0.7c`) a fraction :math:`f_{\Gamma\beta}` of :math:`E_c`.
+* Not modelled: non-thermal emission, interaction between components. As in
+  the paper, eq. 2 has no :math:`c_s` and the cavity crossing is neglected.
+
+Parameters
+----------
+
+.. darkflare-parameters:: ma24
+
+Only the parameters of the selected components exist: ``wind_*`` with the
+outflow, ``jet_efficiency`` and ``jet_opening_angle`` with the jet head or
+either cocoon, ``jet_cocoon_fraction`` with the jet cocoon. Options:
+``components`` (any of ``"outflow"``, ``"jet_head"``, ``"jet_cocoon"``,
+``"disk_cocoon"``; default ``("outflow",)``), ``disk`` (``"sg03"``, ``"ss"``,
+``"fkr"``, ``"free"``), ``alpha`` (0.1), ``n_steps`` (700), ``r_in``,
+``r_disk``, ``visibility_ratio`` (0.10).
+
+.. plot::
+   :caption: ``ma24`` outflow component at the paper's Table 1 values, z = 0.2.
+      Panels as in ``mck19``.
+
+   from dfdocs import light_curve_figure
+   light_curve_figure("ma24", time=(12, 30), redshift=0.2, xscale="linear")
+
+Notes
+-----
+
+* No original code, so no ``legacy`` mode (``legacy=True`` raises an error).
+* Energy budget: a cocoon radiates :math:`L t_d` with Chen & Dai's :math:`L`,
+  1.7×10\ :sup:`50` erg for the disk cocoon at the defaults, out of
+  :math:`E_c/2` = 7.5×10\ :sup:`51` erg. The paper only calls the cocoon energy
+  "a reduction of" eq. 15.
+* Reproduced: eqs. 2, 3, 12, 14 normalisations (paper :math:`t_\mathrm{BHL}`
+  about 9 d). Not Fig. 2 (different disk): at :math:`\dot m` = 0.1–0.5
+  ``DarkFlare`` gives :math:`t_\mathrm{bo}` = 2.5–11 d, :math:`t_{d,\mathrm{bo}}` = 0.7–3.6 d,
+  :math:`E_\mathrm{th} \approx 10^{52}` erg and a 12 µJy g-band peak at
+  :math:`d_L` = 3931 Mpc (paper: 26 d, 7 d, :math:`10^{53}` erg, 130–140 µJy).
+  ``disk="free"`` sets the paper's disk state by hand.
+* Paper disk (Cantiello et al. 2021) not specified; its pressure is
+  :math:`\rho kT/m_p`. Default :math:`\eta_j` = 16 is the Table 1 disk-cocoon
+  value (where :math:`f_r` = 3500).
+* Paper typos: in eq. 5 a velocity should be squared (mass conservation);
+  eq. 13 should read :math:`1 + \tilde L^{-1/2}` (Bromberg); eq. 10's scaling
+  has :math:`\rho^2`, but the formula is linear in :math:`\rho`.
+* The stiff reverse shock (eq. 6) is solved at equilibrium, within 0.1 %
+  (:math:`t_\mathrm{bo}`) and 0.4 % (:math:`E_\mathrm{th}`) of the full equation.
